@@ -336,18 +336,6 @@
       'https://webst03.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
       'https://webst04.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}'
     ],
-    amap_anno: [
-      'https://webst01.is.autonavi.com/appmaptile?style=8&lang=zh_cn&x={x}&y={y}&z={z}',
-      'https://webst02.is.autonavi.com/appmaptile?style=8&lang=zh_cn&x={x}&y={y}&z={z}',
-      'https://webst03.is.autonavi.com/appmaptile?style=8&lang=zh_cn&x={x}&y={y}&z={z}',
-      'https://webst04.is.autonavi.com/appmaptile?style=8&lang=zh_cn&x={x}&y={y}&z={z}'
-    ],
-    amap_vec: [
-      'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}',
-      'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}',
-      'https://webrd03.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}',
-      'https://webrd04.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}'
-    ],
     google: [
       'https://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
       'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'
@@ -381,81 +369,9 @@
     var category = (options && options.category) || 'all';
     var satProvider = (options && options.satProvider) || 'esri';
     var pureZh = options && typeof options.pureZh === 'boolean' ? options.pureZh : true;
-    var useAmapRoads = Boolean(options && options.useAmapRoads);
     var ZH_NAME = getLabelField(pureZh);
     var ZH_CITY_NAME = ZH_NAME;
     var p = PALETTES[theme] || PALETTES.obsidian;
-
-    // 国内极速模式（手机默认 / 桌面可切）：完全不发任何海外 OpenFreeMap / Esri 请求，30~120ms 高德直连纯中文出图！
-    if (useAmapRoads) {
-      var isObs = (theme === 'obsidian');
-      var amapLayers = [
-        { id: 'background', type: 'background', paint: {
-          'background-color': ['interpolate', ['linear'], ['zoom'], 4.3, '#13487d', 6.0, p.bg]
-        } },
-        { id: 'offline-earth-land', type: 'fill', source: 'offline_earth', maxzoom: 6.5,
-          paint: {
-            'fill-color': ['match', ['get', 'b'], 1, '#c7b281', 2, '#43844b', 3, '#7b9984', '#5c9a5c'],
-            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4.2, 1.0, 5.8, 0.0]
-          } },
-        { id: 'offline-earth-border', type: 'line', source: 'offline_earth', maxzoom: 6.5,
-          paint: {
-            'line-color': 'rgba(220, 238, 255, 0.35)',
-            'line-width': 0.7,
-            'line-opacity': ['interpolate', ['linear'], ['zoom'], 4.2, 1.0, 5.8, 0.0]
-          } },
-        { id: 'earth-satellite', type: 'raster', source: 'amap_sat',
-          paint: {
-            'raster-opacity': forceSatellite ? 1.0 : (isObs ? 1.0 : ['interpolate', ['linear'], ['zoom'], 4.6, 1.0, 6.2, 0.0]),
-            'raster-brightness-max': (isObs && !forceSatellite) ? ['interpolate', ['linear'], ['zoom'], 4.5, 1.0, 7.5, 0.68] : 1.0,
-            'raster-saturation': (isObs && !forceSatellite) ? ['interpolate', ['linear'], ['zoom'], 4.5, 0.0, 7.5, -0.28] : 0.0,
-            'raster-contrast': (isObs && !forceSatellite) ? ['interpolate', ['linear'], ['zoom'], 4.5, 0.0, 7.5, 0.16] : 0.0,
-            'raster-fade-duration': 100
-          } }
-      ];
-      if (!isObs && !forceSatellite) {
-        amapLayers.push({
-          id: 'amap-roads-fallback',
-          type: 'raster',
-          source: 'amap_vec',
-          minzoom: 4.5,
-          paint: {
-            'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.6, 0.0, 6.2, 1.0],
-            'raster-fade-duration': 100
-          }
-        });
-      }
-      amapLayers.push({
-        id: 'amap-zh-labels',
-        type: 'raster',
-        source: 'amap_anno',
-        paint: {
-          'raster-opacity': (!isObs && !forceSatellite) ? ['interpolate', ['linear'], ['zoom'], 4.6, 0.95, 6.0, 0.0] : 0.96,
-          'raster-fade-duration': 80
-        }
-      });
-      return {
-        version: 8,
-        name: isObs ? 'Amap Fast Obsidian ZH' : 'Amap Fast Day ZH',
-        projection: { type: 'globe' },
-        sky: {
-          'sky-color': isObs ? '#071224' : '#0b1d38',
-          'horizon-color': isObs ? '#1c426e' : '#2d68a8',
-          'fog-color': isObs ? '#0a1628' : '#18385c',
-          'sky-horizon-blend': 0.5,
-          'horizon-fog-blend': 0.65,
-          'fog-ground-blend': 0.35,
-          'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4.8, 0.85, 6.8, 0]
-        },
-        sources: {
-          offline_earth: { type: 'geojson', data: buildOfflineEarthGeoJSON() },
-          amap_sat:  { type: 'raster', tiles: SAT_TILE_URLS.amap, tileSize: 256, maxzoom: 18, attribution: '高德卫星影像' },
-          amap_anno: { type: 'raster', tiles: SAT_TILE_URLS.amap_anno, tileSize: 256, maxzoom: 18 },
-          amap_vec:  { type: 'raster', tiles: SAT_TILE_URLS.amap_vec, tileSize: 256, maxzoom: 18, attribution: '高德地图' }
-        },
-        layers: amapLayers
-      };
-    }
 
     // 卫星地球层透明度：默认 Z0~Z4.4 为 100% 真实太空卫星地球，Z4.4~Z6.4 无极渐隐过渡到全球统一矢量地图
     var satOpacity = forceSatellite

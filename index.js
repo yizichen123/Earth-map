@@ -1,29 +1,24 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.2 独立全屏云端脚本（全息悬浮球 + Cache持久缓存 + 2.5s空闲预热瞬开 + 移动端专属适配）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.2）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.3 独立全屏云端脚本（还原 v1.0.1 经典视觉与 Esri/OpenFreeMap 效果 + 关闭按钮全端加固）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.3）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.2/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.2/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.3/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.3/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.2';
+  var VERSION = 'v1.0.3';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
   var FAB_ID = 'shn-earth-map-fab';
   var FAB_STYLE_ID = 'shn-earth-map-fab-style';
   var FAB_POS_KEY = 'shn_earth_map_fab_pos_v1';
-  var CACHE_NAME = 'shn-earth-map-' + VERSION;
   var DEFAULT_MIRRORS = [
     'https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@' + VERSION + '/',
     'https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@' + VERSION + '/'
   ];
-  var MAPLIBRE_CSS_URLS = [
-    'https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css',
-    'https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css'
-  ];
 
-  // 从当前加载脚本的 URL 自动识别优先镜像（兼容 ES Module import()、经典 script 与本地调试）
+  // 从当前加载脚本的 URL 自动识别优先镜像（同时兼容 ES Module import()、经典 script 与本地调试）
   var activeMirrors = DEFAULT_MIRRORS.slice();
   try {
     var metaUrl = '';
@@ -59,6 +54,7 @@
   var hostWin = resolveHostWindow();
   var hostDoc = hostWin.document;
 
+  // 若热重载旧实例，先干净销毁避免重复事件监听与幽灵按钮/遮罩
   try {
     if (hostWin.__SHN_EARTH_MAP__ && typeof hostWin.__SHN_EARTH_MAP__.destroy === 'function') {
       hostWin.__SHN_EARTH_MAP__.destroy();
@@ -75,56 +71,14 @@
     fabStyleEl: null,
     frameReady: false,
     htmlLoaded: false,
-    warmStandbyActive: false,
     loadingPromise: null,
     pendingPayload: null,
     lastFillFn: null,
     lastVisibleState: null,
     syncTimer: 0,
-    prewarmTimer: 0,
     suppressClickUntil: 0,
-    memCache: Object.create(null),
     destroyed: false
   };
-
-  // ==================== Cache Storage 持久化缓存 + 镜像拉取 ====================
-  async function cachedFetchText(urls, cacheKey) {
-    if (rt.memCache[cacheKey]) return rt.memCache[cacheKey];
-    var cacheApi = null;
-    try {
-      if (hostWin.caches && typeof hostWin.caches.open === 'function') {
-        cacheApi = await hostWin.caches.open(CACHE_NAME);
-        var cached = await cacheApi.match(cacheKey);
-        if (cached && cached.ok) {
-          var hitText = await cached.text();
-          if (hitText) {
-            rt.memCache[cacheKey] = { text: hitText, url: urls[0] };
-            return rt.memCache[cacheKey];
-          }
-        }
-      }
-    } catch (_eC1) {}
-
-    var lastErr = null;
-    for (var i = 0; i < urls.length; i++) {
-      try {
-        var resp = await fetch(urls[i], { mode: 'cors', cache: 'force-cache' });
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        var txt = await resp.text();
-        if (!txt) throw new Error('empty response');
-        rt.memCache[cacheKey] = { text: txt, url: urls[i] };
-        if (cacheApi) {
-          try {
-            await cacheApi.put(cacheKey, new Response(txt, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
-          } catch (_ePut) {}
-        }
-        return rt.memCache[cacheKey];
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error('All mirrors failed: ' + cacheKey);
-  }
 
   function showHostToast(msg) {
     try {
@@ -133,7 +87,7 @@
         el = hostDoc.createElement('div');
         el.id = TOAST_ID;
         el.style.cssText =
-          'position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483050;' +
+          'position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:2147483050;' +
           'padding:9px 18px;border-radius:999px;font-size:13px;font-weight:700;' +
           'background:rgba(12,17,26,0.94);color:#f2cf84;border:1px solid rgba(230,194,120,0.62);' +
           'box-shadow:0 10px 28px rgba(0,0,0,0.55);pointer-events:none;transition:opacity 0.25s ease;' +
@@ -211,6 +165,7 @@
   }
 
   function detectCurrentStage() {
+    // 1. 优先读取小手机桥接的世界观元数据（最权威实时）
     try {
       var cur = hostWin;
       var ag = cur.__kdnCharAgent || cur.kaidanNoteCharAgent || window.__kdnCharAgent || window.kaidanNoteCharAgent;
@@ -219,8 +174,10 @@
         if (m && m.stage) return String(m.stage);
       }
     } catch (_eAg) {}
+    // 2. 次优读取最新状态栏 iframe 的 data-wv-stage
     var snap = inspectLatestStatusFrame();
     if (snap && snap.stage) return String(snap.stage);
+    // 3. 再次读取聊天变量 kdn_char_agent.worldview.stage
     try {
       var th = hostWin.TavernHelper || window.TavernHelper;
       if (th && typeof th.getVariables === 'function') {
@@ -264,7 +221,7 @@
       '@keyframes shnHoloSpinRev{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}' +
       '@keyframes shnHoloPulse{0%,100%{box-shadow:inset 0 1px 7px rgba(215,248,255,0.44),inset 0 -7px 14px rgba(10,92,148,0.46),0 0 16px rgba(72,210,255,0.28),0 8px 22px rgba(3,10,24,0.42)}50%{box-shadow:inset 0 1px 9px rgba(224,252,255,0.56),inset 0 -7px 16px rgba(14,116,176,0.56),0 0 24px rgba(96,222,255,0.42),0 10px 26px rgba(3,10,24,0.48)}}' +
       '#' + FAB_ID + '{' +
-        'position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(146px + env(safe-area-inset-bottom,0px));z-index:10001;' +
+        'position:fixed;right:18px;bottom:146px;z-index:10001;' +
         'width:52px;height:52px;padding:0;margin:0;border-radius:50%;' +
         'border:1px solid rgba(124,230,255,0.52);' +
         'background:radial-gradient(circle at 32% 28%,rgba(140,238,255,0.30) 0%,rgba(28,128,184,0.24) 44%,rgba(8,22,44,0.52) 84%,rgba(4,12,26,0.66) 100%);' +
@@ -280,10 +237,14 @@
         'background:repeating-linear-gradient(180deg,rgba(168,244,255,0.11) 0px,rgba(168,244,255,0.11) 1px,transparent 1px,transparent 3px);' +
         'opacity:0.72;' +
       '}' +
-      '#' + FAB_ID + ':hover{transform:scale(1.07);border-color:rgba(236,199,122,0.82);}' +
+      '#' + FAB_ID + ':hover{' +
+        'transform:scale(1.07);border-color:rgba(236,199,122,0.82);' +
+      '}' +
       '#' + FAB_ID + ':active{transform:scale(0.95);}' +
       '#' + FAB_ID + '.is-dragging{cursor:grabbing;transform:scale(1.05);animation:none;}' +
-      '#' + FAB_ID + ':focus-visible{box-shadow:0 0 0 2px rgba(7,14,28,0.9),0 0 0 4px rgba(124,230,255,0.9),0 0 22px rgba(96,222,255,0.5);}' +
+      '#' + FAB_ID + ':focus-visible{' +
+        'box-shadow:0 0 0 2px rgba(7,14,28,0.9),0 0 0 4px rgba(124,230,255,0.9),0 0 22px rgba(96,222,255,0.5);' +
+      '}' +
       '#' + FAB_ID + ' .shn-holo-svg{width:44px;height:44px;display:block;pointer-events:none;filter:drop-shadow(0 0 4px rgba(102,224,255,0.48));}' +
       '#' + FAB_ID + ' .shn-holo-reticle{transform-origin:32px 32px;animation:shnHoloSpinRev 26s linear infinite;}' +
       '#' + FAB_ID + ' .shn-holo-orbit-wrap{transform-origin:32px 32px;animation:shnHoloSpin 14s linear infinite;}' +
@@ -297,7 +258,7 @@
       '}' +
       '#' + FAB_ID + '.is-left-side .shn-holo-tip{right:auto;left:calc(100% + 10px);transform:translateY(-50%) translateX(-4px);}' +
       '#' + FAB_ID + ':hover:not(.is-dragging) .shn-holo-tip,#' + FAB_ID + ':focus-visible .shn-holo-tip{opacity:1;transform:translateY(-50%) translateX(0);}' +
-      '@media (max-width:640px){#' + FAB_ID + '{width:48px;height:48px;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(136px + env(safe-area-inset-bottom,0px));}#' + FAB_ID + ' .shn-holo-svg{width:40px;height:40px;}}' +
+      '@media (max-width:640px){#' + FAB_ID + '{width:48px;height:48px;right:12px;bottom:136px;}#' + FAB_ID + ' .shn-holo-svg{width:40px;height:40px;}}' +
       '@media (prefers-reduced-motion:reduce){#' + FAB_ID + ',#' + FAB_ID + ' .shn-holo-reticle,#' + FAB_ID + ' .shn-holo-orbit-wrap{animation:none!important;}}';
 
     (hostDoc.head || hostDoc.documentElement).appendChild(style);
@@ -321,8 +282,11 @@
           '</linearGradient>' +
           '<clipPath id="shnHoloClip"><circle cx="32" cy="32" r="20.5"/></clipPath>' +
         '</defs>' +
+        // 外圈全息刻度虚线环
         '<circle class="shn-holo-reticle" cx="32" cy="32" r="27.5" stroke="rgba(126,232,255,0.44)" stroke-width="1" stroke-dasharray="3.5 5.5 1.5 5.5"/>' +
+        // 半透明球核
         '<circle cx="32" cy="32" r="20.5" fill="url(#shnHoloCoreGrad)"/>' +
+        // 全息微光大洲与经纬网（裁剪在球内，微倾 16 度）
         '<g clip-path="url(#shnHoloClip)" transform="rotate(-16 32 32)">' +
           '<path d="M17 22 C21 19 27 19 30 22 C33 24 31 28 28 30 C25 32 23 36 20 35 C17 34 15 26 17 22 Z" fill="rgba(146,242,255,0.34)"/>' +
           '<path d="M35 19 C41 18 48 21 50 26 C51 30 47 34 43 35 C40 36 39 41 36 42 C33 43 32 36 34 32 C35 28 32 22 35 19 Z" fill="rgba(164,246,255,0.38)"/>' +
@@ -334,8 +298,10 @@
           '<ellipse cx="32" cy="23.5" rx="18.6" ry="4.2" stroke="rgba(146,236,255,0.46)" stroke-width="0.85"/>' +
           '<ellipse cx="32" cy="40.5" rx="18.6" ry="4.2" stroke="rgba(146,236,255,0.46)" stroke-width="0.85"/>' +
         '</g>' +
+        // 球面高亮边与左上玻璃反光
         '<circle cx="32" cy="32" r="20.5" stroke="url(#shnHoloRimGrad)" stroke-width="1.35"/>' +
         '<ellipse cx="25.2" cy="22.8" rx="6.2" ry="3.2" transform="rotate(-28 25.2 22.8)" fill="rgba(232,252,255,0.36)"/>' +
+        // 鎏金倾角星环与巡航信标
         '<g class="shn-holo-orbit-wrap">' +
           '<ellipse cx="32" cy="32" rx="25.5" ry="9.2" transform="rotate(-24 32 32)" stroke="rgba(236,199,122,0.78)" stroke-width="1.15" stroke-dasharray="48 16"/>' +
           '<circle cx="54.2" cy="22.1" r="2.1" fill="#f7dca0"/>' +
@@ -398,6 +364,7 @@
     btn.title = '点击展开全屏 3D ' + MODULE_NAME + '（可拖拽移动位置）';
     btn.innerHTML = buildHoloGlobeSvg() + '<span class="shn-holo-tip">' + MODULE_NAME + '</span>';
 
+    // 统一鼠标/触屏拖拽（位移 < 6px 视为点击直接展开全屏，>= 6px 拖拽并记忆位置）
     var drag = { active: false, moved: false, pid: null, sx: 0, sy: 0, origL: 0, origT: 0, curPos: null };
 
     btn.addEventListener('pointerdown', function (ev) {
@@ -504,7 +471,7 @@
       'font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;';
     loading.innerHTML =
       '<div style="font-size:20px;font-weight:700;letter-spacing:1px;color:#ecc77a;">' + MODULE_NAME + ' ' + VERSION + '</div>' +
-      '<div id="shn-em-load-msg" style="font-size:13px;color:#b6c2d4;">正在加载 3D 地球仪与全球 2.5D 实景引擎...</div>' +
+      '<div id="shn-em-load-msg" style="font-size:13px;color:#b6c2d4;">正在双镜像加载 3D 地球仪与全球 39 组 2.5D 实景引擎...</div>' +
       '<button type="button" id="shn-em-load-close" style="margin-top:8px;padding:7px 18px;border-radius:999px;border:1px solid rgba(230,194,120,0.55);background:rgba(230,194,120,0.16);color:#f2cf84;font-size:12.5px;font-weight:700;cursor:pointer;">✕ 取消返回酒馆</button>';
 
     var frame = hostDoc.createElement('iframe');
@@ -526,7 +493,7 @@
     return wrap;
   }
 
-  function injectBasesIntoHtml(rawHtml, primaryBase, mirrors, inlineCss) {
+  function injectBasesIntoHtml(rawHtml, primaryBase, mirrors) {
     var bootTag =
       '<scr' + 'ipt>' +
       'window.__SHN_EARTH_EMBED__=true;' +
@@ -535,86 +502,47 @@
       'window.__SHN_EARTH_BASE__=' + JSON.stringify(primaryBase) + ';' +
       'window.__SHN_EARTH_MIRRORS__=' + JSON.stringify(mirrors) + ';' +
       '</scr' + 'ipt>';
-    var html = rawHtml;
-    if (inlineCss) {
-      html = html.replace(/<link id="maplibre-css"[^>]*>/i, '<style id="maplibre-css-inline">' + inlineCss + '</style>');
+    if (rawHtml.indexOf('<!--SHN_EARTH_BOOT-->') !== -1) {
+      return rawHtml.replace('<!--SHN_EARTH_BOOT-->', bootTag);
     }
-    if (html.indexOf('<!--SHN_EARTH_BOOT-->') !== -1) {
-      return html.replace('<!--SHN_EARTH_BOOT-->', bootTag);
-    }
-    return html.replace('<head>', '<head>' + bootTag);
+    return rawHtml.replace('<head>', '<head>' + bootTag);
   }
 
-  function loadMapHtmlIfNeeded(isSilentPrewarm) {
+  function loadMapHtmlIfNeeded() {
     if (rt.htmlLoaded) return Promise.resolve(true);
     if (rt.loadingPromise) return rt.loadingPromise;
     rt.loadingPromise = (async function () {
       var msgEl = rt.loadingEl && rt.loadingEl.querySelector('#shn-em-load-msg');
-      try {
-        if (msgEl && !isSilentPrewarm) msgEl.textContent = '正在加载都市地图引擎（本地缓存优先）...';
-        var htmlUrls = activeMirrors.map(function (b) { return b + 'map_app.html'; });
-        var results = await Promise.all([
-          cachedFetchText(htmlUrls, 'shn-em-html-' + VERSION),
-          cachedFetchText(MAPLIBRE_CSS_URLS, 'shn-em-ml-css-v5').catch(function () { return { text: '' }; })
-        ]);
-        var htmlRes = results[0];
-        var cssText = (results[1] && results[1].text) || '';
-        if (!htmlRes.text || htmlRes.text.indexOf('map-canvas') === -1) throw new Error('map_app.html 内容不完整');
-        var usedBase = htmlRes.url.replace(/[^/]*([?#].*)?$/, '');
-        var ordered = [usedBase].concat(activeMirrors.filter(function (u) { return u !== usedBase; }));
-        rt.iframeEl.srcdoc = injectBasesIntoHtml(htmlRes.text, usedBase, ordered, cssText);
-        rt.htmlLoaded = true;
-        return true;
-      } catch (err) {
-        rt.loadingPromise = null;
-        if (!isSilentPrewarm && msgEl) {
-          msgEl.innerHTML =
-            '云端地图加载失败（' + String(err && err.message || '网络异常') + '）。请检查网络后 ' +
-            '<button type="button" id="shn-em-retry" style="padding:3px 10px;border-radius:6px;border:1px solid #ecc77a;background:#ecc77a;color:#191309;font-weight:700;cursor:pointer;">重试加载</button>';
-          var rb = msgEl.querySelector('#shn-em-retry');
-          if (rb) rb.addEventListener('click', function () { loadMapHtmlIfNeeded(false); });
+      var lastErr = null;
+      for (var i = 0; i < activeMirrors.length; i++) {
+        var base = activeMirrors[i];
+        var url = base + 'map_app.html';
+        try {
+          if (msgEl) msgEl.textContent = '正在加载都市地图引擎（镜像 ' + (i + 1) + '/' + activeMirrors.length + '）...';
+          var resp = await fetch(url, { mode: 'cors', cache: 'force-cache' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          var html = await resp.text();
+          if (!html || html.indexOf('map-canvas') === -1) throw new Error('map_app.html 内容不完整');
+          var ordered = [base].concat(activeMirrors.filter(function (u) { return u !== base; }));
+          rt.iframeEl.srcdoc = injectBasesIntoHtml(html, base, ordered);
+          rt.htmlLoaded = true;
+          return true;
+        } catch (err) {
+          lastErr = err;
+          console.warn('[万界神豪·都市地图] 镜像加载失败，切换下一镜像:', url, err);
         }
-        return false;
       }
+      rt.loadingPromise = null;
+      if (msgEl) {
+        msgEl.innerHTML =
+          '云端地图加载失败（' + String(lastErr && lastErr.message || '网络异常') + '）。请检查网络后 ' +
+          '<button type="button" id="shn-em-retry" style="padding:3px 10px;border-radius:6px;border:1px solid #ecc77a;background:#ecc77a;color:#191309;font-weight:700;cursor:pointer;">重试加载</button>';
+        var rb = msgEl.querySelector('#shn-em-retry');
+        if (rb) rb.addEventListener('click', function () { loadMapHtmlIfNeeded(); });
+      }
+      return false;
     })();
     return rt.loadingPromise;
-  }
-
-  // ==================== 2.5s 空闲静默预热（Cache 持久化 + 非低内存静默待命瞬开） ====================
-  function scheduleIdlePrewarm() {
-    if (rt.destroyed) return;
-    rt.prewarmTimer = setTimeout(function () {
-      if (rt.destroyed || rt.isOpen || rt.htmlLoaded) return;
-      if (detectCurrentStage() !== 'modern') return;
-      var run = async function () {
-        if (rt.destroyed || rt.isOpen || rt.htmlLoaded) return;
-        var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-        var saveData = Boolean(conn && conn.saveData);
-        var lowMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory > 0 && navigator.deviceMemory < 4;
-        // 1. 始终静默写入 Cache Storage 文本缓存（省流量下跳过）
-        if (saveData) return;
-        try {
-          await Promise.all([
-            cachedFetchText(activeMirrors.map(function (b) { return b + 'map_app.html'; }), 'shn-em-html-' + VERSION),
-            cachedFetchText(MAPLIBRE_CSS_URLS, 'shn-em-ml-css-v5').catch(function () { return null; })
-          ]);
-        } catch (_eP1) { return; }
-        if (rt.destroyed || rt.isOpen || rt.htmlLoaded || lowMem) return;
-        // 2. 内存充足时静默后台预初始化隐藏 iframe，待首帧就绪后立即休眠（0% 持续 GPU 消耗），点击瞬开 <100ms
-        var ov = ensureOverlayDom();
-        ov.style.display = 'block';
-        ov.style.visibility = 'hidden';
-        ov.style.opacity = '0';
-        ov.style.pointerEvents = 'none';
-        rt.warmStandbyActive = true;
-        loadMapHtmlIfNeeded(true);
-      };
-      if (typeof hostWin.requestIdleCallback === 'function') {
-        hostWin.requestIdleCallback(function () { run(); }, { timeout: 3000 });
-      } else {
-        setTimeout(run, 150);
-      }
-    }, 2500);
   }
 
   function pushSyncPayload(payload) {
@@ -632,27 +560,19 @@
     } catch (_ePost) {}
   }
 
-  function postFramePower(type) {
-    if (!rt.frameReady || !rt.iframeEl || !rt.iframeEl.contentWindow) return;
-    try { rt.iframeEl.contentWindow.postMessage({ type: type }, '*'); } catch (_ePw) {}
-  }
-
   function openMap(opts) {
     if (rt.destroyed) return false;
     opts = opts || {};
     var overlay = ensureOverlayDom();
     rt.isOpen = true;
     rt.usedNativeFs = false;
-    rt.warmStandbyActive = false;
     if (typeof opts.fillInput === 'function') rt.lastFillFn = opts.fillInput;
 
     overlay.style.display = 'block';
-    overlay.style.visibility = 'visible';
-    overlay.style.opacity = '1';
-    overlay.style.pointerEvents = 'auto';
     syncFabVisibility();
     try { hostDoc.documentElement.style.overflow = 'hidden'; } catch (_eOv) {}
 
+    // 在用户点击事件同步调用栈内直接申请浏览器原生硬件真全屏（iOS Safari 不支持时静默回退 100vw×100dvh 铺满全屏）
     try {
       var reqFs = overlay.requestFullscreen || overlay.webkitRequestFullscreen || overlay.mozRequestFullScreen || overlay.msRequestFullscreen;
       if (reqFs && !hostDoc.fullscreenElement && !hostDoc.webkitFullscreenElement) {
@@ -667,25 +587,18 @@
     var locText = opts.locText || (statObj && statObj.user && (statObj.user.位置 || statObj.user.location)) || '';
     var theme = opts.theme || 'obsidian';
     pushSyncPayload({ stat: statObj, locText: String(locText || ''), theme: theme });
-    postFramePower('shn-earth-map-wake');
 
     if (rt.frameReady && rt.loadingEl) rt.loadingEl.style.display = 'none';
-    loadMapHtmlIfNeeded(false);
+    loadMapHtmlIfNeeded();
     return true;
   }
 
   function closeMap(fromFsExit) {
-    if (!rt.isOpen) return;
+    if (!rt.isOpen && (!rt.overlayEl || rt.overlayEl.style.display === 'none')) return;
     rt.isOpen = false;
     var hadFs = rt.usedNativeFs;
     rt.usedNativeFs = false;
-    if (rt.overlayEl) {
-      rt.overlayEl.style.display = 'none';
-      rt.overlayEl.style.visibility = 'hidden';
-      rt.overlayEl.style.opacity = '0';
-      rt.overlayEl.style.pointerEvents = 'none';
-    }
-    postFramePower('shn-earth-map-sleep');
+    if (rt.overlayEl) rt.overlayEl.style.display = 'none';
     syncFabVisibility();
     try { hostDoc.documentElement.style.overflow = ''; } catch (_eOv) {}
 
@@ -708,6 +621,7 @@
     if (fsEl && rt.overlayEl && (fsEl === rt.overlayEl || rt.overlayEl.contains(fsEl))) {
       rt.usedNativeFs = true;
     } else if (rt.isOpen && rt.usedNativeFs) {
+      // 用户按物理 ESC 退出系统全屏时，同步收起全屏地图回到酒馆
       closeMap(true);
     }
   }
@@ -719,20 +633,17 @@
   }
 
   function onMessage(ev) {
-    if (!rt.iframeEl || ev.source !== rt.iframeEl.contentWindow) return;
     var data = ev.data;
     if (!data || typeof data !== 'object') return;
+    if (data.type === 'shn-earth-map-close' && (rt.isOpen || (rt.overlayEl && rt.overlayEl.style.display !== 'none'))) {
+      closeMap(false);
+      return;
+    }
+    if (!rt.iframeEl || ev.source !== rt.iframeEl.contentWindow) return;
     if (data.type === 'shn-earth-map-frame-ready') {
       rt.frameReady = true;
       if (rt.loadingEl) rt.loadingEl.style.display = 'none';
-      if (rt.isOpen) {
-        if (rt.pendingPayload) pushSyncPayload(rt.pendingPayload);
-        postFramePower('shn-earth-map-wake');
-      } else if (rt.warmStandbyActive && rt.overlayEl) {
-        // 预热完成立即隐藏休眠，待用户点击时瞬开
-        rt.overlayEl.style.display = 'none';
-        postFramePower('shn-earth-map-sleep');
-      }
+      if (rt.pendingPayload) pushSyncPayload(rt.pendingPayload);
     } else if (data.type === 'shn-earth-map-close') {
       closeMap(false);
     } else if (data.type === 'shn-earth-map-fill') {
@@ -749,7 +660,6 @@
     rt.destroyed = true;
     closeMap(false);
     clearInterval(rt.syncTimer);
-    clearTimeout(rt.prewarmTimer);
     hostDoc.removeEventListener('fullscreenchange', onFullscreenChange);
     hostDoc.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     hostWin.removeEventListener('keydown', onKeyDown);
@@ -772,7 +682,6 @@
   syncFabVisibility();
   rt.syncTimer = setInterval(syncFabVisibility, 1500);
   setTimeout(syncFabVisibility, 300);
-  scheduleIdlePrewarm();
 
   hostWin.__SHN_EARTH_MAP__ = {
     version: VERSION,
@@ -783,7 +692,6 @@
     sync: pushSyncPayload,
     refreshFab: syncFabVisibility,
     isOpen: function () { return rt.isOpen; },
-    isWarmReady: function () { return rt.frameReady; },
     destroy: destroyRuntime
   };
 
