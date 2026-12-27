@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.3 独立全屏云端脚本（还原 v1.0.1 经典视觉与 Esri/OpenFreeMap 效果 + 关闭按钮全端加固）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.3）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.4 独立全屏云端脚本（多端自适应UI + 独立Banana/智绘姬生图桥接 + 放大清晰度优化）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.4）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.3/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.3/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.4/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.4/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.3';
+  var VERSION = 'v1.0.4';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
@@ -632,6 +632,226 @@
     }
   }
 
+  // ==================== 独立生图宿主桥接（智绘姬 st-chatu8 事件总线 + 酒馆防跨域代理） ====================
+  function discoverZhihuijiBuses() {
+    var found = [];
+    var seen = Object.create(null);
+    function pushBus(item) {
+      if (!item || seen[item.id]) return;
+      seen[item.id] = true;
+      found.push(item);
+    }
+    var wins = [hostWin];
+    if (window !== hostWin) wins.push(window);
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i];
+      if (!w) continue;
+      try {
+        var ctx = w.SillyTavern && typeof w.SillyTavern.getContext === 'function' ? w.SillyTavern.getContext() : null;
+        var es = ctx && ctx.eventSource;
+        if (es && typeof es.emit === 'function' && typeof es.on === 'function' && typeof es.removeListener === 'function') {
+          pushBus({
+            id: 'st-es-' + i,
+            rank: 0,
+            tag: 'SillyTavern.eventSource',
+            reqType: 'generate-image-request',
+            resType: 'generate-image-response',
+            emit: function (t, p) { return es.emit(t, p); },
+            on: function (t, fn) { return es.on(t, fn); },
+            off: function (t, fn) { return es.removeListener(t, fn); }
+          });
+        }
+      } catch (_eEs) {}
+      try {
+        if (typeof w.eventEmit === 'function' && typeof w.eventOn === 'function' && typeof w.eventRemoveListener === 'function') {
+          var reqT = (w.EventType && w.EventType.GENERATE_IMAGE_REQUEST) || 'generate-image-request';
+          var resT = (w.EventType && w.EventType.GENERATE_IMAGE_RESPONSE) || 'generate-image-response';
+          pushBus({
+            id: 'bare-' + i,
+            rank: 1,
+            tag: '全局事件总线',
+            reqType: String(reqT),
+            resType: String(resT),
+            emit: function (t, p) { return w.eventEmit(t, p); },
+            on: function (t, fn) { return w.eventOn(t, fn); },
+            off: function (t, fn) { return w.eventRemoveListener(t, fn); }
+          });
+        }
+      } catch (_eBare) {}
+      try {
+        var th = w.TavernHelper;
+        if (th && typeof th.eventEmit === 'function' && typeof th.eventOn === 'function' && typeof th.eventRemoveListener === 'function') {
+          pushBus({
+            id: 'th-' + i,
+            rank: 2,
+            tag: 'TavernHelper总线',
+            reqType: 'generate-image-request',
+            resType: 'generate-image-response',
+            emit: function (t, p) { return th.eventEmit(t, p); },
+            on: function (t, fn) { return th.eventOn(t, fn); },
+            off: function (t, fn) { return th.eventRemoveListener(t, fn); }
+          });
+        }
+      } catch (_eTh) {}
+    }
+    found.sort(function (a, b) { return a.rank - b.rank; });
+    return found;
+  }
+
+  function probeZhihuijiHost() {
+    var st = hostWin.SillyTavern || window.SillyTavern;
+    var ctx = null;
+    try { ctx = st && typeof st.getContext === 'function' ? st.getContext() : null; } catch (_e) {}
+    var inHost = Boolean(ctx || hostWin.TavernHelper || window.TavernHelper);
+    var cfg = ctx && ctx.extensionSettings ? ctx.extensionSettings['st-chatu8'] : null;
+    var buses = discoverZhihuijiBuses();
+    var present = Boolean(cfg && typeof cfg === 'object');
+    var enabled = present ? (cfg.scriptEnabled === true || cfg.scriptEnabled === 'true') : false;
+    var mode = present ? String(cfg.mode || '') : '';
+    var issue = '';
+    if (!inHost) issue = '未检测到 SillyTavern 宿主环境';
+    else if (!present && !buses.length) issue = '未安装或未启用智绘姬（st-chatu8）扩展';
+    else if (present && !enabled) issue = '智绘姬总开关未开启（请在扩展设置中开启）';
+    else if (present && !mode) issue = '智绘姬生图模式未配置';
+    else if (!buses.length) issue = '未找到酒馆事件总线（eventSource 不可达）';
+    return {
+      inHost: inHost,
+      available: buses.length > 0 && (!present || (enabled && !!mode)),
+      present: present,
+      enabled: enabled,
+      mode: mode,
+      busTag: buses[0] ? buses[0].tag : '',
+      issue: issue
+    };
+  }
+
+  function runZhihuijiGenerateHost(payload) {
+    return new Promise(function (resolve, reject) {
+      var buses = discoverZhihuijiBuses();
+      var diag = probeZhihuijiHost();
+      if (!buses.length) {
+        reject(new Error(diag.issue || '未检测到智绘姬事件总线，请确认已启用 st-chatu8 扩展'));
+        return;
+      }
+      if (diag.present && diag.issue) {
+        reject(new Error(diag.issue));
+        return;
+      }
+      var reqId = 'shn_em_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      var timeoutMs = Math.max(15000, Math.min(300000, Number(payload.timeoutMs) || 120000));
+      var done = false;
+      var listeners = [];
+      function cleanup() {
+        for (var i = 0; i < listeners.length; i++) {
+          try { listeners[i].bus.off(listeners[i].bus.resType, listeners[i].fn); } catch (_eOff) {}
+        }
+        listeners = [];
+        clearTimeout(timer);
+      }
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        cleanup();
+        reject(new Error('智绘姬生图超时（' + Math.round(timeoutMs / 1000) + 's），请在智绘姬任务日志查看状态'));
+      }, timeoutMs);
+
+      for (var bi = 0; bi < buses.length; bi++) {
+        (function (bus) {
+          var handler = function (resp) {
+            if (done || !resp || String(resp.id || '') !== reqId) return;
+            done = true;
+            cleanup();
+            if (resp.success === false || resp.error) {
+              reject(new Error(String(resp.error || '智绘姬返回生图失败')));
+              return;
+            }
+            var imgData = resp.imageData || resp.image || resp.url || '';
+            if (!imgData) {
+              reject(new Error('智绘姬返回成功但未包含图片数据'));
+              return;
+            }
+            resolve({ imageData: imgData, id: reqId });
+          };
+          try {
+            bus.on(bus.resType, handler);
+            listeners.push({ bus: bus, fn: handler });
+          } catch (_eOn) {}
+        })(buses[bi]);
+      }
+
+      var reqPayload = {
+        id: reqId,
+        prompt: String(payload.prompt || ''),
+        width: Number(payload.width) || 1344,
+        height: Number(payload.height) || 768,
+        change: String(payload.change || '')
+      };
+      try {
+        var r = buses[0].emit(buses[0].reqType, reqPayload);
+        if (r && typeof r.catch === 'function') r.catch(function () {});
+      } catch (err) {
+        if (!done) {
+          done = true;
+          cleanup();
+          reject(new Error('向智绘姬发送生图请求失败：' + ((err && err.message) || err)));
+        }
+      }
+    });
+  }
+
+  async function runBananaStProxyHost(payload) {
+    var st = hostWin.SillyTavern || window.SillyTavern;
+    var ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
+    var headers = { 'Content-Type': 'application/json' };
+    try {
+      if (ctx && typeof ctx.getRequestHeaders === 'function') {
+        headers = Object.assign({}, ctx.getRequestHeaders(), { 'Content-Type': 'application/json' });
+      }
+    } catch (_eH) {}
+    var body = {
+      chat_completion_source: 'custom',
+      custom_url: String(payload.baseUrl || '').replace(/\/+$/, ''),
+      custom_include_headers: 'Authorization: "Bearer ' + String(payload.apiKey || '') + '"',
+      model: String(payload.model || 'gemini-3-pro-image-preview'),
+      messages: Array.isArray(payload.messages) ? payload.messages : [],
+      size: String(payload.size || '2048x1152'),
+      stream: false
+    };
+    var resp = await hostWin.fetch('/api/backends/chat-completions/generate', {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(body)
+    });
+    var text = await resp.text();
+    if (!resp.ok) throw new Error('酒馆后端代理 HTTP ' + resp.status + '：' + text.slice(0, 180));
+    return text;
+  }
+
+  function handleImgGenRpc(ev, data) {
+    var srcWin = ev.source || (rt.iframeEl && rt.iframeEl.contentWindow);
+    var reply = function (ok, resultOrErr) {
+      if (!srcWin) return;
+      try {
+        srcWin.postMessage({
+          type: 'shn-earth-map-imggen-rpc-res',
+          rpcId: data.rpcId,
+          ok: ok,
+          result: ok ? resultOrErr : null,
+          error: ok ? '' : String((resultOrErr && resultOrErr.message) || resultOrErr || '未知错误')
+        }, '*');
+      } catch (_eRp) {}
+    };
+    if (data.action === 'zhihuiji_probe') {
+      reply(true, probeZhihuijiHost());
+    } else if (data.action === 'zhihuiji_generate') {
+      runZhihuijiGenerateHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
+    } else if (data.action === 'banana_st_proxy') {
+      runBananaStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
+    } else {
+      reply(false, '未知生图 RPC 动作：' + data.action);
+    }
+  }
+
   function onMessage(ev) {
     var data = ev.data;
     if (!data || typeof data !== 'object') return;
@@ -652,6 +872,8 @@
       if (!ok) ok = fillTavernInputFallback(data.text);
       closeMap(false);
       showHostToast(ok ? ('已预填至酒馆输入框：' + (data.label || '前往行动')) : '未能找到酒馆输入框，请手动粘贴行动句');
+    } else if (data.type === 'shn-earth-map-imggen-rpc' && data.rpcId) {
+      handleImgGenRpc(ev, data);
     }
   }
 
@@ -692,6 +914,15 @@
     sync: pushSyncPayload,
     refreshFab: syncFabVisibility,
     isOpen: function () { return rt.isOpen; },
+    imageGen: {
+      probeZhihuiji: probeZhihuijiHost,
+      getConfig: function () {
+        try { return JSON.parse(hostWin.localStorage.getItem('shn_earth_map_imggen_cfg_v1') || 'null'); } catch (_e) { return null; }
+      },
+      setConfig: function (cfg) {
+        try { hostWin.localStorage.setItem('shn_earth_map_imggen_cfg_v1', JSON.stringify(cfg)); return true; } catch (_e) { return false; }
+      }
+    },
     destroy: destroyRuntime
   };
 

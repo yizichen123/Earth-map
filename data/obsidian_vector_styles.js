@@ -237,7 +237,8 @@
     ];
   }
 
-  // 在 2x Canvas 上绘制与参考图同款的精致圆形描边 POI 图标，零外部精灵图依赖
+  // 在 64px 超采样离屏 Canvas 上绘制与参考图同款的精致圆形描边 POI 图标，零外部精灵图依赖
+  // 设计坐标仍按 44×44 书写，统一以 64/44 等比放大后交给 MapLibre 按 3x 像素比采样，避免手机高分屏发虚。
   function registerPoiIcons(map, theme) {
     var p = PALETTES[theme] || PALETTES.obsidian;
     var specs = [
@@ -252,79 +253,84 @@
     ];
 
     specs.forEach(function (sp) {
-      var sz = 36;
+      var sz = 64;
       var cv = document.createElement('canvas');
       cv.width = sz; cv.height = sz;
       var ctx = cv.getContext('2d');
-      var cx = sz / 2, cy = sz / 2;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.scale(sz / 44, sz / 44);
+      var cx = 22, cy = 22;
+      // 沿用旧版 36 单位线稿的视觉比例，在 44 单位设计稿中保持同一套描边与留白。
+      var k = 44 / 36;
 
       // 外圈暗色微光底盘 + 主题细圆环
       ctx.beginPath();
-      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 14 * k, 0, Math.PI * 2);
       ctx.fillStyle = p.iconBg;
       ctx.fill();
-      ctx.lineWidth = 2.1;
+      ctx.lineWidth = 2.1 * k;
       ctx.strokeStyle = sp.color;
       ctx.stroke();
 
       // 内芯精致矢量小符号
       ctx.strokeStyle = sp.color;
       ctx.fillStyle = sp.color;
-      ctx.lineWidth = 1.9;
+      ctx.lineWidth = 1.9 * k;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
       if (sp.glyph === 'pin') {
         ctx.beginPath();
-        ctx.arc(cx, cy - 2, 4.2, 0, Math.PI * 2);
+        ctx.arc(cx, cy - 2 * k, 4.2 * k, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx, cy + 2.5);
-        ctx.lineTo(cx, cy + 7.2);
+        ctx.moveTo(cx, cy + 2.5 * k);
+        ctx.lineTo(cx, cy + 7.2 * k);
         ctx.stroke();
       } else if (sp.glyph === 'cup') {
         ctx.beginPath();
-        ctx.moveTo(cx - 5, cy - 4); ctx.lineTo(cx + 5, cy - 4); ctx.lineTo(cx, cy + 2); ctx.closePath();
+        ctx.moveTo(cx - 5 * k, cy - 4 * k); ctx.lineTo(cx + 5 * k, cy - 4 * k); ctx.lineTo(cx, cy + 2 * k); ctx.closePath();
         ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx, cy + 2); ctx.lineTo(cx, cy + 6.5); ctx.moveTo(cx - 3.5, cy + 6.5); ctx.lineTo(cx + 3.5, cy + 6.5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy + 2 * k); ctx.lineTo(cx, cy + 6.5 * k); ctx.moveTo(cx - 3.5 * k, cy + 6.5 * k); ctx.lineTo(cx + 3.5 * k, cy + 6.5 * k); ctx.stroke();
       } else if (sp.glyph === 'museum') {
         ctx.beginPath();
-        ctx.moveTo(cx - 6, cy - 2.5); ctx.lineTo(cx, cy - 7); ctx.lineTo(cx + 6, cy - 2.5); ctx.closePath();
+        ctx.moveTo(cx - 6 * k, cy - 2.5 * k); ctx.lineTo(cx, cy - 7 * k); ctx.lineTo(cx + 6 * k, cy - 2.5 * k); ctx.closePath();
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx - 4, cy - 2); ctx.lineTo(cx - 4, cy + 5.5);
-        ctx.moveTo(cx, cy - 2); ctx.lineTo(cx, cy + 5.5);
-        ctx.moveTo(cx + 4, cy - 2); ctx.lineTo(cx + 4, cy + 5.5);
-        ctx.moveTo(cx - 6.2, cy + 6); ctx.lineTo(cx + 6.2, cy + 6);
+        ctx.moveTo(cx - 4 * k, cy - 2 * k); ctx.lineTo(cx - 4 * k, cy + 5.5 * k);
+        ctx.moveTo(cx, cy - 2 * k); ctx.lineTo(cx, cy + 5.5 * k);
+        ctx.moveTo(cx + 4 * k, cy - 2 * k); ctx.lineTo(cx + 4 * k, cy + 5.5 * k);
+        ctx.moveTo(cx - 6.2 * k, cy + 6 * k); ctx.lineTo(cx + 6.2 * k, cy + 6 * k);
         ctx.stroke();
       } else if (sp.glyph === 'bag') {
-        ctx.strokeRect(cx - 5, cy - 2.5, 10, 8.5);
-        ctx.beginPath(); ctx.arc(cx, cy - 2.5, 3, Math.PI, 0); ctx.stroke();
+        ctx.strokeRect(cx - 5 * k, cy - 2.5 * k, 10 * k, 8.5 * k);
+        ctx.beginPath(); ctx.arc(cx, cy - 2.5 * k, 3 * k, Math.PI, 0); ctx.stroke();
       } else if (sp.glyph === 'bank') {
-        ctx.strokeRect(cx - 5.5, cy - 5, 11, 10.5);
+        ctx.strokeRect(cx - 5.5 * k, cy - 5 * k, 11 * k, 10.5 * k);
         ctx.beginPath();
-        ctx.moveTo(cx - 2.5, cy - 2); ctx.lineTo(cx + 2.5, cy - 2);
-        ctx.moveTo(cx - 2.5, cy + 1.5); ctx.lineTo(cx + 2.5, cy + 1.5);
+        ctx.moveTo(cx - 2.5 * k, cy - 2 * k); ctx.lineTo(cx + 2.5 * k, cy - 2 * k);
+        ctx.moveTo(cx - 2.5 * k, cy + 1.5 * k); ctx.lineTo(cx + 2.5 * k, cy + 1.5 * k);
         ctx.stroke();
       } else if (sp.glyph === 'rail') {
-        ctx.strokeRect(cx - 4.8, cy - 6, 9.6, 10.5);
+        ctx.strokeRect(cx - 4.8 * k, cy - 6 * k, 9.6 * k, 10.5 * k);
         ctx.beginPath();
-        ctx.moveTo(cx - 4.8, cy - 0.5); ctx.lineTo(cx + 4.8, cy - 0.5);
-        ctx.moveTo(cx - 3.2, cy + 6.5); ctx.lineTo(cx - 1.5, cy + 4.5);
-        ctx.moveTo(cx + 3.2, cy + 6.5); ctx.lineTo(cx + 1.5, cy + 4.5);
+        ctx.moveTo(cx - 4.8 * k, cy - 0.5 * k); ctx.lineTo(cx + 4.8 * k, cy - 0.5 * k);
+        ctx.moveTo(cx - 3.2 * k, cy + 6.5 * k); ctx.lineTo(cx - 1.5 * k, cy + 4.5 * k);
+        ctx.moveTo(cx + 3.2 * k, cy + 6.5 * k); ctx.lineTo(cx + 1.5 * k, cy + 4.5 * k);
         ctx.stroke();
       } else if (sp.glyph === 'tree') {
         ctx.beginPath();
-        ctx.moveTo(cx, cy - 7); ctx.lineTo(cx - 5.2, cy + 2.5); ctx.lineTo(cx + 5.2, cy + 2.5); ctx.closePath();
+        ctx.moveTo(cx, cy - 7 * k); ctx.lineTo(cx - 5.2 * k, cy + 2.5 * k); ctx.lineTo(cx + 5.2 * k, cy + 2.5 * k); ctx.closePath();
         ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx, cy + 2.5); ctx.lineTo(cx, cy + 6.8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy + 2.5 * k); ctx.lineTo(cx, cy + 6.8 * k); ctx.stroke();
       } else {
-        ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, 3.2 * k, 0, Math.PI * 2); ctx.fill();
       }
 
       var imgData = ctx.getImageData(0, 0, sz, sz);
       if (map.hasImage(sp.id)) map.removeImage(sp.id);
-      map.addImage(sp.id, imgData, { pixelRatio: 2 });
+      map.addImage(sp.id, imgData, { pixelRatio: 3 });
     });
   }
 
@@ -406,7 +412,7 @@
           type: 'raster',
           tiles: SAT_TILE_URLS[satProvider] || SAT_TILE_URLS.esri,
           tileSize: 256,
-          maxzoom: 17,
+          maxzoom: satProvider === 'amap' ? 18 : 19,
           attribution: satProvider === 'amap' ? '高德卫星影像' : (satProvider === 'google' ? 'Google Satellite' : 'Esri World Imagery')
         }
       },
@@ -465,7 +471,14 @@
           paint: {
             'fill-color': p.buildingFill,
             'fill-outline-color': p.buildingLine,
-            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 14.5, 0.92]
+            'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 14.5, 0.92, 18.5, 0.96, 19, 0.97]
+          } },
+        // Z15~Z19 高倍街区：独立细描边压住填充边缘，建筑轮廓不糊成色块。
+        { id: 'building-footprint-outline', type: 'line', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14.5,
+          paint: {
+            'line-color': p.buildingLine,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.45, 17, 0.78, 18.5, 1.08, 19, 1.22],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0.2, 15, 0.62, 17, 0.86, 19, 0.94]
           } },
 
         // 4. 完整道路层级（克制低饱和古铜金主干道，柔和不刺眼）
@@ -509,7 +522,8 @@
         { id: 'earth-satellite', type: 'raster', source: 'earth_sat',
           paint: {
             'raster-opacity': satOpacity,
-            'raster-fade-duration': 120
+            'raster-fade-duration': 120,
+            'raster-contrast': 0.08
           } },
 
         // 6. 国界与省界（轻盈细致，同时在地球仪和平面层级清晰可见）
@@ -538,12 +552,12 @@
           } },
         { id: 'label-road-minor', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', minzoom: 14,
           filter: withZh(['match', ['get', 'class'], ['minor', 'service', 'tertiary'], true, false], pureZh),
-          layout: { 'symbol-placement': 'line', 'text-field': ZH_NAME, 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-max-angle': 30 },
-          paint: { 'text-color': p.textSub, 'text-halo-color': p.textHalo, 'text-halo-width': 1.4 } },
+          layout: { 'symbol-placement': 'line', 'text-field': ZH_NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10.5, 16, 12.2, 18.5, 14.5], 'text-max-angle': 30 },
+          paint: { 'text-color': p.textSub, 'text-halo-color': p.textHalo, 'text-halo-width': 1.4, 'text-halo-blur': 0.35 } },
         { id: 'label-road-major', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', minzoom: 11.5,
           filter: withZh(['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false], pureZh),
-          layout: { 'symbol-placement': 'line', 'text-field': ZH_NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10.5, 16, 12.5], 'text-max-angle': 30 },
-          paint: { 'text-color': p.textRoad, 'text-halo-color': p.textHalo, 'text-halo-width': 1.6 } },
+          layout: { 'symbol-placement': 'line', 'text-field': ZH_NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10.5, 16, 12.5, 18.5, 15], 'text-max-angle': 30 },
+          paint: { 'text-color': p.textRoad, 'text-halo-color': p.textHalo, 'text-halo-width': 1.6, 'text-halo-blur': 0.35 } },
 
         // 公园标注
         { id: 'poi-park-label', type: 'symbol', source: 'openmaptiles', 'source-layer': 'park', minzoom: 12.5,
@@ -582,13 +596,14 @@
             'icon-size': 0.72, 'icon-anchor': 'right', 'icon-padding': 7,
             'text-field': ZH_NAME,
             'text-font': ['Noto Sans Regular'],
-            'text-size': ['interpolate', ['linear'], ['zoom'], 13.5, 10.5, 16.5, 12],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 13.5, 10.5, 16.5, 12, 18.5, 14.5],
             'text-anchor': 'left', 'text-offset': [0.38, 0], 'text-max-width': 9, 'text-padding': 7
           },
           paint: {
             'text-color': getPoiColorExpression(p),
             'text-halo-color': p.textHalo,
-            'text-halo-width': 1.5
+            'text-halo-width': 1.5,
+            'text-halo-blur': 0.35
           } },
         // 超近景细粒度街铺 POI（仅在放大到 Z16.2+ 街区特写时淡入，避免 Z14~Z15 过度拥挤）
         { id: 'poi-detail', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi', minzoom: 16.2,
@@ -602,20 +617,21 @@
             'icon-size': 0.66, 'icon-anchor': 'right', 'icon-padding': 6,
             'text-field': ZH_NAME,
             'text-font': ['Noto Sans Regular'],
-            'text-size': 10.5,
+            'text-size': ['interpolate', ['linear'], ['zoom'], 16.2, 10.5, 18.5, 14],
             'text-anchor': 'left', 'text-offset': [0.35, 0], 'text-max-width': 9, 'text-padding': 6
           },
           paint: {
             'text-color': getPoiColorExpression(p),
             'text-halo-color': p.textHalo,
-            'text-halo-width': 1.4
+            'text-halo-width': 1.4,
+            'text-halo-blur': 0.35
           } },
 
         // 8. 全球中文地名层级（区县 → 城镇 → 城市 → 首都 → 省州 → 国家，跨太空地球与街道无缝清晰）
         { id: 'place-suburb', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', minzoom: 11,
           filter: withZh(['match', ['get', 'class'], ['suburb', 'neighbourhood', 'quarter'], true, false], pureZh),
-          layout: { 'text-field': ZH_NAME, 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 13.5] },
-          paint: { 'text-color': p.textMain, 'text-halo-color': p.textHalo, 'text-halo-width': 1.8 } },
+          layout: { 'text-field': ZH_NAME, 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 13.5, 18.5, 16.2] },
+          paint: { 'text-color': p.textMain, 'text-halo-color': p.textHalo, 'text-halo-width': 1.8, 'text-halo-blur': 0.35 } },
         { id: 'place-town', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', minzoom: 7.5,
           filter: withZh(['match', ['get', 'class'], ['town', 'village'], true, false], pureZh),
           layout: { 'text-field': ZH_CITY_NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10.5, 13, 12.5] },

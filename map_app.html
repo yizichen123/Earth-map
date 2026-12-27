@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.3</title>
+<title>万界神豪 · 都市地图 v1.0.4</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -592,9 +592,342 @@
     box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.42), 0 0 14px rgba(56, 189, 248, 0.95) !important;
   }
 
+  /* ==================== v1.0.4 多屏自适应 / 原生待绘槽位 / 独立生图弹窗 ==================== */
+  html, body { height: 100%; height: 100dvh; overscroll-behavior: none; }
+  .app-shell { height: 100%; height: 100dvh; }
+
+  /* 防复发硬护栏：外层仍不拦地图拖动，所有交互控件单独恢复命中与触控。 */
+  .hud-tl { top: calc(14px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); max-width: calc(100% - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  .hud-tr { top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); z-index: 26; }
+  .mob-top-row, .mob-top-btns, .mob-icon-btn, .search-pill, .cat-bar, .floating-popover {
+    pointer-events: auto; touch-action: manipulation;
+  }
+  .mob-top-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+  .mob-top-row .search-pill { width: 318px; max-width: 100%; min-width: 0; flex: 0 1 auto; }
+  .mob-top-btns {
+    display: none; align-items: center; gap: 5px; flex: 0 0 auto;
+    position: relative; z-index: 35; pointer-events: auto; touch-action: manipulation;
+  }
+  .mob-icon-btn {
+    appearance: none; width: 38px; height: 38px; padding: 0; display: grid; place-items: center;
+    border: 1px solid var(--border); border-radius: 12px; cursor: pointer;
+    background: var(--glass); color: var(--text); font-size: 17px; line-height: 1;
+    box-shadow: var(--shadow); backdrop-filter: blur(14px);
+  }
+  .mob-icon-btn:hover, .mob-icon-btn.is-active { border-color: var(--gold); color: var(--gold); }
+  #btn-mob-exit { color: #ffe3a3; border-color: rgba(230, 194, 120, 0.65); }
+  body[data-theme="day"] #btn-mob-exit { color: #7c520d; }
+  .hud-tc { top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .preview-card { transition: transform 0.2s ease, opacity 0.2s ease; }
+  .preview-close { z-index: 15; pointer-events: auto; touch-action: manipulation; }
+  .preview-skyline { pointer-events: none; }
+  .hud-br { transition: bottom 0.24s ease; }
+  .sim-bar { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .cat-bar { -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; }
+
+  /* 2.5D：独立 1:1 槽位层 + 原生百分比标牌 + 锐化滤镜挂点 */
+  #shn-pano-sharp { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+  .pano-modal { z-index: 50; }
+  .pano-board { --pano-pin-inv: 1; }
+  .pano-slot-layer {
+    display: none; position: absolute; inset: 0; z-index: 8;
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: calc(74px + env(safe-area-inset-top, 0px)) 16px 24px;
+    background: radial-gradient(circle at 50% 18%, #1b273b 0%, #0b1019 58%, #070a11 100%);
+    color: #f2f4f8; cursor: default; user-select: text; touch-action: pan-y;
+  }
+  .pano-slot-layer.is-visible { display: block; }
+  .pano-stage.is-slot-mode { cursor: default; user-select: text; touch-action: pan-y; }
+  .pano-stage.is-slot-mode .pano-camera { display: none; }
+  .pano-modal.is-slot-mode .pano-stage { min-height: 0; }
+  .pano-modal.is-slot-mode .pano-bottom-bar {
+    position: relative; left: auto; right: auto; bottom: auto; flex: 0 0 auto;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: #080b12; border-top: 1px solid rgba(230, 194, 120, 0.16);
+  }
+  .pano-modal.is-slot-mode .pano-poi-card { width: 100%; max-width: none; }
+  .slot-inner { width: min(760px, 100%); margin: 0 auto; transform: none; }
+  .slot-card {
+    width: 100%; transform: none; display: flex; flex-direction: column; gap: 12px;
+    padding: 22px 24px; border: 1px solid rgba(230, 194, 120, 0.34); border-radius: 18px;
+    background: linear-gradient(150deg, rgba(25, 34, 52, 0.97), rgba(13, 18, 28, 0.98));
+    box-shadow: 0 22px 56px rgba(0, 0, 0, 0.48); color: #f2f4f8;
+    font-size: 15px; line-height: 1.55; letter-spacing: 0;
+  }
+  .slot-card * { min-width: 0; }
+  .slot-eyebrow { color: #e6c278; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
+  .slot-title { margin: 0; font-family: var(--font-serif); font-size: 29px; line-height: 1.22; font-weight: 700; overflow-wrap: anywhere; }
+  .slot-meta { color: #a9b7ca; font-size: 13px; overflow-wrap: anywhere; }
+  .slot-summary { margin: 0; color: #dce4ef; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+  .slot-channel-btn {
+    appearance: none; align-self: flex-start; max-width: 100%; border: 1px solid rgba(230, 194, 120, 0.48);
+    background: rgba(230, 194, 120, 0.12); color: #ffe2a3; border-radius: 999px;
+    padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.3;
+    cursor: pointer; text-align: left; pointer-events: auto; touch-action: manipulation; overflow-wrap: anywhere;
+  }
+  .slot-channel-btn:hover { background: rgba(230, 194, 120, 0.22); }
+  .slot-label { color: #e6c278; font-size: 12.5px; font-weight: 700; }
+  .slot-prompt {
+    width: 100%; max-width: 100%; min-height: 118px; resize: vertical;
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
+    background: rgba(6, 10, 17, 0.88); color: #e8eef8; padding: 12px;
+    font: 14px/1.55 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    outline: none; touch-action: manipulation;
+  }
+  .slot-prompt:focus { border-color: #e6c278; box-shadow: 0 0 0 3px rgba(230, 194, 120, 0.12); }
+  .slot-primary-row, .slot-demo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .slot-primary-btn {
+    appearance: none; flex: 1 1 220px; min-height: 46px; border: 1px solid #e6c278; border-radius: 12px;
+    background: linear-gradient(135deg, #f0d18e, #d5aa59); color: #1a1308; font: inherit; font-size: 15px;
+    font-weight: 800; padding: 10px 16px; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+  }
+  .slot-primary-btn:hover { filter: brightness(1.05); }
+  .slot-primary-btn:disabled, .slot-secondary-btn:disabled { opacity: 0.55; cursor: wait; filter: none; }
+  .slot-secondary-btn {
+    appearance: none; min-height: 40px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06); color: #e2e8f0; font: inherit; font-size: 13px; font-weight: 700;
+    padding: 8px 12px; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+  }
+  .slot-secondary-btn:hover { border-color: #e6c278; color: #ffe2a3; }
+  .slot-status {
+    min-height: 38px; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 10px;
+    background: rgba(7, 11, 18, 0.62); color: #b9c6d8; padding: 8px 10px;
+    font-size: 13px; line-height: 1.5; overflow-wrap: anywhere;
+  }
+  .slot-status.is-ok { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.42); }
+  .slot-status.is-error { color: #fecaca; border-color: rgba(248, 113, 113, 0.5); }
+  .pano-poi-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pano-pin {
+    transform: translate(-50%, -50%) scale(var(--pano-pin-inv, 1)); transform-origin: center center;
+    will-change: transform;
+  }
+  .pano-topbar {
+    top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px)); gap: 7px; align-items: center; flex-wrap: nowrap;
+  }
+  .pano-crumb {
+    flex: 1 1 auto; min-width: 0; max-width: none; flex-wrap: nowrap; white-space: nowrap;
+    overflow-x: auto; overflow-y: hidden; justify-content: flex-start; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; pointer-events: auto; touch-action: pan-x;
+  }
+  .pano-crumb::-webkit-scrollbar { display: none; }
+  .pano-crumb > * { flex: 0 0 auto; }
+  .pano-top-actions {
+    display: flex; align-items: center; gap: 5px; flex: 0 0 auto; flex-wrap: nowrap;
+    pointer-events: auto; touch-action: manipulation;
+  }
+  .pano-tool-btn {
+    appearance: none; pointer-events: auto; touch-action: manipulation; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; line-height: 1.15;
+    border: 1px solid rgba(230, 194, 120, 0.32); background: rgba(13, 18, 27, 0.92);
+    color: #dbe3ee; font-size: 11px; font-weight: 700; padding: 6px 9px; border-radius: 9px;
+    backdrop-filter: blur(12px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  }
+  .pano-tool-btn:hover { border-color: #e6c278; color: #ffe2a3; }
+  .pano-tool-btn.active { border-color: #e6c278; background: rgba(230, 194, 120, 0.20); color: #f3d38f; }
+  .pano-tool-btn.is-hidden { display: none !important; }
+  .pano-tool-btn:disabled { opacity: 0.55; cursor: wait; }
+  .pano-top-actions .pano-close-btn { font-size: 11px; padding: 6px 10px; border-radius: 9px; }
+  .pano-bottom-bar {
+    left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 独立生图配置弹窗：桌面居中、手机底部整宽，双主题通用。 */
+  .imggen-modal {
+    position: absolute; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;
+    padding: 20px; background: rgba(3, 7, 13, 0.70); backdrop-filter: blur(8px);
+    pointer-events: auto; touch-action: manipulation;
+  }
+  .imggen-modal.is-open { display: flex; }
+  .imggen-dialog {
+    pointer-events: auto; width: min(620px, 100%); max-height: min(88dvh, 780px);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--glass-strong); color: var(--text); border: 1px solid var(--border);
+    border-radius: 20px; box-shadow: 0 26px 74px rgba(0, 0, 0, 0.58);
+    font-size: 15px; line-height: 1.5;
+  }
+  .imggen-head { flex: 0 0 auto; padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border-soft); }
+  .imggen-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .imggen-title { margin: 0; font-family: var(--font-serif); font-size: 20px; font-weight: 700; white-space: nowrap; }
+  .imggen-effective { min-width: 0; color: var(--gold); font-size: 12px; font-weight: 700; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .imggen-tabs { display: flex; gap: 6px; padding: 4px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--surface-2); }
+  .imggen-tab {
+    appearance: none; flex: 1 1 0; min-width: 0; border: 1px solid transparent; border-radius: 9px;
+    background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 700;
+    padding: 8px 9px; cursor: pointer; white-space: nowrap; pointer-events: auto; touch-action: manipulation;
+  }
+  .imggen-tab.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+  .imggen-body { flex: 1 1 auto; min-height: 0; padding: 16px 20px 18px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .imggen-pane { display: none; flex-direction: column; gap: 12px; }
+  .imggen-pane.is-active { display: flex; }
+  .cfg-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .cfg-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+  .cfg-input, .cfg-select, .cfg-textarea {
+    width: 100%; min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; line-height: 1.35;
+    padding: 9px 11px; outline: none; touch-action: manipulation;
+  }
+  .cfg-textarea { min-height: 78px; resize: vertical; }
+  .cfg-input:focus, .cfg-select:focus, .cfg-textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+  .cfg-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .cfg-key-row { display: flex; align-items: stretch; gap: 6px; }
+  .cfg-key-row .cfg-input { flex: 1 1 auto; }
+  .cfg-inline-btn {
+    appearance: none; flex: 0 0 auto; border: 1px solid var(--border-soft); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700;
+    padding: 0 11px; cursor: pointer; white-space: nowrap; pointer-events: auto; touch-action: manipulation;
+  }
+  .cfg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cfg-chip {
+    appearance: none; border: 1px solid var(--border-soft); border-radius: 999px;
+    background: var(--surface-2); color: var(--text-muted); font: inherit; font-size: 11.5px; font-weight: 600;
+    padding: 5px 8px; cursor: pointer; white-space: nowrap; pointer-events: auto; touch-action: manipulation;
+  }
+  .cfg-chip:hover, .cfg-chip.active { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+  .cfg-check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; cursor: pointer; user-select: none; }
+  .cfg-check input { flex: 0 0 auto; width: 17px; height: 17px; margin: 0; accent-color: var(--gold); }
+  .zhj-health { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+  .zhj-health[data-state="ready"] { border-color: rgba(74, 222, 128, 0.55); }
+  .zhj-health[data-state="error"] { border-color: rgba(248, 113, 113, 0.55); }
+  .zhj-health-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .zhj-health-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .zhj-health-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .zhj-health-row { min-width: 0; padding: 6px 8px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--glass); color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+  .zhj-health-row strong { color: var(--text); }
+  .zhj-health-msg { color: var(--text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .imggen-foot { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--border-soft); }
+  .imggen-status { flex: 1 1 100%; min-height: 20px; color: var(--text-muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .imggen-status.is-ok { color: #86efac; }
+  .imggen-status.is-error { color: #fca5a5; }
+  body[data-theme="day"] .imggen-status.is-ok { color: #15803d; }
+  body[data-theme="day"] .imggen-status.is-error { color: #b91c1c; }
+  .imggen-action {
+    appearance: none; flex: 1 1 auto; min-height: 38px; padding: 8px 12px;
+    border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface-2);
+    color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    white-space: nowrap; pointer-events: auto; touch-action: manipulation;
+  }
+  .imggen-action:hover { border-color: var(--gold); color: var(--gold); }
+  .imggen-action.is-primary { border-color: var(--gold); background: var(--gold); color: var(--gold-ink); font-weight: 800; }
+  .imggen-action.is-primary:hover { filter: brightness(1.05); color: var(--gold-ink); }
+  .imggen-action:disabled { opacity: 0.55; cursor: wait; }
+
+  @media (max-width: 1024px) {
+    #stage-banner { display: none !important; }
+    .hud-tc { top: calc(70px + env(safe-area-inset-top, 0px)); }
+  }
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .mob-top-row .search-pill { width: 250px; flex-basis: 250px; }
+    .hud-tr { z-index: 26; }
+  }
+  @media (max-width: 768px) {
+    .hud-tl {
+      top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px));
+      width: calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+      max-width: none; gap: 6px;
+    }
+    .mob-top-btns { display: inline-flex; }
+    .mob-top-row .search-pill { flex: 1 1 auto; width: auto; padding: 4px 6px; border-radius: 13px; }
+    .city-trigger { padding: 4px 6px 4px 4px; font-size: 12.5px; gap: 3px; }
+    .city-trigger svg { width: 14px; height: 14px; }
+    .search-input { font-size: 12px; }
+    .fav-toggle-btn { width: 30px; height: 30px; }
+    .mob-icon-btn { width: 36px; height: 36px; border-radius: 11px; font-size: 16px; }
+    .cat-bar { width: 100%; max-width: 100%; flex-wrap: nowrap; padding-bottom: 2px; }
+    .cat-pill { padding: 5px 10px; font-size: 11.5px; }
+    .hud-tc { top: calc(108px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 20px); }
+    .hud-tr {
+      display: none; position: absolute; top: calc(66px + env(safe-area-inset-top, 0px));
+      right: calc(10px + env(safe-area-inset-right, 0px)); left: auto; z-index: 46;
+      width: min(334px, calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+      max-height: calc(100dvh - 88px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      align-items: stretch; gap: 8px; padding: 10px; pointer-events: auto; touch-action: manipulation;
+      background: var(--glass-strong); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: var(--shadow); backdrop-filter: blur(18px);
+    }
+    .hud-tr.is-mobile-open { display: flex; }
+    .hud-tr > div:first-child { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+    .hud-tr .theme-pill-group { flex: 1 1 auto; justify-content: center; }
+    .hud-tr .mini-util-row { justify-content: flex-start; }
+    .hud-tr .exit-fs-btn { display: none !important; }
+    .preview-card {
+      left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      width: auto; max-width: none; max-height: 58dvh; overflow-y: auto; overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch; border-radius: 18px 18px 15px 15px; z-index: 24;
+    }
+    .preview-card::before {
+      content: ""; display: block; flex: 0 0 auto; width: 38px; height: 4px; margin: 7px auto 0;
+      border-radius: 999px; background: var(--border); pointer-events: none;
+    }
+    .preview-main { padding: 8px 14px 10px; }
+    .preview-close { top: 12px; right: 8px; z-index: 15; width: 32px; height: 32px; font-size: 18px; pointer-events: auto; touch-action: manipulation; }
+    .preview-skyline { width: 76px; height: 46px; flex: 0 0 76px; pointer-events: none; }
+    .preview-drawer { max-height: 34dvh; }
+    .hud-br { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transition: bottom 0.24s ease; }
+    body.has-preview-open .hud-br { bottom: calc(36px + var(--preview-avoid, 0px) + env(safe-area-inset-bottom, 0px)); }
+    body.is-st-embed .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-left { left: 10px !important; bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important; }
+    body.is-st-embed .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-right { left: 10px !important; right: 56px !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; max-width: calc(100vw - 66px); }
+    .maplibregl-ctrl-attrib { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px !important; }
+    body.has-preview-open .maplibregl-ctrl-bottom-left, body.has-preview-open .maplibregl-ctrl-bottom-right { opacity: 0; pointer-events: none; }
+    .gc-pill { padding: 1.5px 2.5px 1.5px 5.5px; gap: 3px; }
+    .gc-name { font-size: 10px; }
+    .gc-badge { font-size: 8.5px; padding: 1px 4px; }
+    .pano-topbar {
+      top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px));
+      right: calc(8px + env(safe-area-inset-right, 0px)); gap: 5px; flex-wrap: nowrap; align-items: center;
+    }
+    .pano-crumb { padding: 5px 8px; border-radius: 10px; font-size: 11.5px; gap: 5px; min-width: 0; flex: 1 1 auto; overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; }
+    .pano-top-actions { gap: 3px; }
+    .pano-tool-btn, .pano-top-actions .pano-close-btn { font-size: 10px; padding: 5px 6px; border-radius: 8px; line-height: 1.1; gap: 2px; min-height: 30px; }
+    .pano-bottom-bar { left: calc(8px + env(safe-area-inset-left, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); flex-direction: column; align-items: stretch; gap: 6px; }
+    .pano-poi-card { width: 100%; max-width: none; padding: 8px 10px; }
+    .pano-time-box { min-width: 0; width: 100%; padding: 7px 10px; }
+    .pano-modal.is-slot-mode .pano-bottom-bar { padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .pano-slot-layer { padding: calc(64px + env(safe-area-inset-top, 0px)) 10px 18px; scrollbar-width: thin; scrollbar-color: rgba(230,194,120,0.35) transparent; }
+    .slot-card { padding: 18px 16px; border-radius: 16px; gap: 11px; font-size: 15px; }
+    .slot-title { font-size: 25px; }
+    .slot-prompt { font-size: 15px; min-height: 128px; }
+    .slot-primary-btn { min-height: 46px; font-size: 15px; flex-basis: 100%; }
+    .slot-secondary-btn { min-height: 42px; }
+    .imggen-modal { align-items: flex-end; padding: 0; }
+    .imggen-dialog { width: 100%; max-width: none; max-height: 88dvh; border-radius: 20px 20px 0 0; }
+    .imggen-head { padding: 14px 16px 8px; }
+    .imggen-title { font-size: 18px; }
+    .imggen-body { padding: 12px 16px 16px; }
+    .imggen-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
+    .imggen-action { padding: 9px 8px; font-size: 13px; }
+    .zhj-health-rows { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 420px) {
+    .mob-top-btns { gap: 4px; }
+    .mob-icon-btn { width: 34px; height: 34px; font-size: 15.5px; }
+    .search-input { font-size: 11.5px; }
+    .preview-actions { gap: 5px; padding: 8px 10px 10px; }
+    .p-btn { padding: 6px 7px; font-size: 11px; }
+    .slot-card { padding: 16px 13px; }
+    .slot-title { font-size: 23px; }
+    .pano-tool-btn, .pano-top-actions .pano-close-btn { padding: 5px 4.5px; font-size: 9.5px; }
+    .pano-top-actions { gap: 2px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-shell, .preview-card, .hud-br, .pano-modal { transition: none !important; }
+  }
+
 </style>
 </head>
 <body data-theme="obsidian">
+
+<!-- 2.5D 实景放大定格后的极轻量边缘锐化（只提清晰度，不改写原图） -->
+<svg id="shn-pano-sharp-svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;">
+  <defs>
+    <filter id="shn-pano-sharp" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feConvolveMatrix order="3" preserveAlpha="true" divisor="1" bias="0" edgeMode="duplicate" kernelMatrix="0 -0.22 0 -0.22 1.88 -0.22 0 -0.22 0" />
+    </filter>
+  </defs>
+</svg>
 
 <div class="app-shell">
   <main class="map-stage" id="map-stage">
@@ -606,16 +939,23 @@
 
     <!-- 左上：城市快切 + 搜索 + 收藏 + 分类胶囊 -->
     <div class="hud-tl">
-      <div class="search-pill">
-        <button type="button" class="city-trigger" id="btn-city-menu" title="切换国家、名城或返回地球仪">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V9l4-2v14M13 21V5l6 3v13M9 13h4"/></svg>
-          <span id="active-city-label">地球仪</span>
-        </button>
-        <div class="search-input-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-          <input type="search" class="search-input" id="global-search" placeholder="搜索全球地标、城市、商圈..." autocomplete="off" />
+      <div class="mob-top-row">
+        <div class="search-pill">
+          <button type="button" class="city-trigger" id="btn-city-menu" title="切换国家、名城或返回地球仪">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V9l4-2v14M13 21V5l6 3v13M9 13h4"/></svg>
+            <span id="active-city-label">地球仪</span>
+          </button>
+          <div class="search-input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+            <input type="search" class="search-input" id="global-search" placeholder="搜索全球地标、城市、商圈..." autocomplete="off" />
+          </div>
+          <button type="button" class="fav-toggle-btn" id="btn-fav-menu" title="收藏夹">☆</button>
         </div>
-        <button type="button" class="fav-toggle-btn" id="btn-fav-menu" title="收藏夹">☆</button>
+        <div class="mob-top-btns" role="group" aria-label="移动端快捷操作">
+          <button type="button" class="mob-icon-btn" id="btn-mob-imggen" aria-label="生图配置" title="生图配置">🎨</button>
+          <button type="button" class="mob-icon-btn" id="btn-mob-layers" aria-label="展开地图设置" aria-expanded="false" title="地图设置">⚙</button>
+          <button type="button" class="mob-icon-btn" id="btn-mob-exit" aria-label="退出全屏地图" title="退出全屏地图">✕</button>
+        </div>
       </div>
 
       <div class="cat-bar" id="cat-bar" role="tablist" aria-label="地点分类筛选">
@@ -654,6 +994,7 @@
         <button type="button" class="util-chip is-on" id="btn-pure-zh" title="开启后隐藏无中文译名的英文/外文杂标">中 纯中文</button>
         <button type="button" class="util-chip" id="btn-sat-lock">🛰 卫星底图</button>
         <button type="button" class="util-chip" id="btn-amap-fallback" title="国内直连 OpenFreeMap 较慢时开启高德中文路网兜底">📡 国内兜底</button>
+        <button type="button" class="util-chip" id="btn-imggen-cfg" title="配置 Banana 或智绘姬 2.5D 生图通道">🎨 生图配置</button>
         <button type="button" class="util-chip" id="btn-narrow">宽屏</button>
       </div>
     </div>
@@ -676,16 +1017,24 @@
       </div>
     </div>
 
-    <!-- 全视口沉浸全景层（全部统一为 Nano Banana 3 2.5D 昼夜实景画板） -->
+    <!-- 全视口沉浸全景层（内置 2.5D 实景 + 原生 1:1 待绘槽位） -->
     <div class="pano-modal" id="pano-modal" aria-label="区域 2.5D Banana 实景">
       <div class="pano-topbar">
         <div class="pano-crumb" id="pano-crumb"></div>
-        <button type="button" class="pano-close-btn" id="btn-close-pano">✕ 返回无极地球地图</button>
+        <div class="pano-top-actions" id="pano-top-actions">
+          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-gen-night" title="基于当前日图生成像素锁位夜图">🌙 生成夜图</button>
+          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-regen" title="按提示词重新生成日图">🔄 重绘</button>
+          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-del-custom" title="删除这张自绘 2.5D 图">🗑 删自绘图</button>
+          <button type="button" class="pano-tool-btn active" id="btn-pano-sharp" aria-pressed="true" title="放大后增强建筑与线条边缘">锐化</button>
+          <button type="button" class="pano-tool-btn" id="btn-pano-cfg" aria-label="生图配置" title="生图配置">🎨</button>
+          <button type="button" class="pano-close-btn" id="btn-close-pano">✕ 返回地图</button>
+        </div>
       </div>
       <div class="pano-stage" id="pano-stage">
         <div class="pano-camera" id="pano-camera">
           <div class="pano-board" id="pano-board"></div>
         </div>
+        <div class="pano-slot-layer" id="pano-slot-layer" aria-label="2.5D 实景待绘槽位"></div>
       </div>
       <div class="pano-bottom-bar" id="pano-bottom-bar">
         <div class="pano-poi-card" id="pano-poi-card"></div>
@@ -704,6 +1053,124 @@
         </div>
       </div>
     </div>
+
+    <!-- 独立生图配置弹窗（Banana 独立接口 / 智绘姬 st-chatu8） -->
+    <div class="imggen-modal" id="imggen-modal" role="dialog" aria-modal="true" aria-labelledby="imggen-modal-title">
+      <div class="imggen-dialog">
+        <div class="imggen-head">
+          <div class="imggen-title-row">
+            <h2 class="imggen-title" id="imggen-modal-title">2.5D 生图配置</h2>
+            <span class="imggen-effective" id="imggen-effective-channel">当前生效：读取中…</span>
+          </div>
+          <div class="imggen-tabs" role="tablist" aria-label="选择默认生图通道">
+            <button type="button" class="imggen-tab active" id="tab-imggen-banana" data-imggen-tab="banana" role="tab" aria-selected="true">🍌 Banana 独立接口</button>
+            <button type="button" class="imggen-tab" id="tab-imggen-zhihuiji" data-imggen-tab="zhihuiji" role="tab" aria-selected="false">🎨 智绘姬 (st-chatu8)</button>
+          </div>
+        </div>
+        <div class="imggen-body">
+          <section class="imggen-pane is-active" id="pane-imggen-banana" data-imggen-pane="banana" role="tabpanel" aria-labelledby="tab-imggen-banana">
+            <div class="cfg-row">
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-banana-protocol">接口协议</label>
+                <select class="cfg-select" id="cfg-banana-protocol">
+                  <option value="openai_chat">OpenAI Chat 兼容</option>
+                  <option value="gemini_native">Gemini 原生</option>
+                  <option value="openai_images">OpenAI Images</option>
+                </select>
+              </div>
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-banana-timeout">超时（秒）</label>
+                <input class="cfg-input" id="cfg-banana-timeout" type="number" min="15" max="300" step="1" inputmode="numeric" />
+              </div>
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-banana-base-url">Base URL（接口地址）</label>
+              <input class="cfg-input" id="cfg-banana-base-url" type="url" placeholder="例如 https://你的中转站/v1" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-banana-api-key">API Key</label>
+              <div class="cfg-key-row">
+                <input class="cfg-input" id="cfg-banana-api-key" type="password" placeholder="只保存在当前浏览器本地" autocomplete="new-password" spellcheck="false" />
+                <button type="button" class="cfg-inline-btn" id="btn-toggle-banana-key" aria-label="显示或隐藏 API Key">显示</button>
+              </div>
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-banana-model">模型名称</label>
+              <input class="cfg-input" id="cfg-banana-model" type="text" autocomplete="off" spellcheck="false" />
+              <div class="cfg-chips" aria-label="常用模型一键填入">
+                <button type="button" class="cfg-chip" data-model-chip="gemini-3-pro-image-preview">gemini-3-pro-image-preview</button>
+                <button type="button" class="cfg-chip" data-model-chip="gemini-2.5-flash-image">gemini-2.5-flash-image</button>
+                <button type="button" class="cfg-chip" data-model-chip="nano-banana-pro">nano-banana-pro</button>
+                <button type="button" class="cfg-chip" data-model-chip="gpt-image-1">gpt-image-1</button>
+              </div>
+            </div>
+            <div class="cfg-row">
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-banana-aspect">画面比例</label>
+                <select class="cfg-select" id="cfg-banana-aspect">
+                  <option value="16:9">16:9</option>
+                  <option value="4:3">4:3</option>
+                  <option value="3:2">3:2</option>
+                  <option value="1:1">1:1</option>
+                </select>
+              </div>
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-banana-size">清晰度</label>
+                <select class="cfg-select" id="cfg-banana-size">
+                  <option value="2K">2K</option>
+                  <option value="1K">1K</option>
+                  <option value="4K">4K</option>
+                </select>
+              </div>
+            </div>
+            <label class="cfg-check" for="cfg-banana-st-proxy">
+              <input type="checkbox" id="cfg-banana-st-proxy" />
+              <span>走酒馆后端代理（防 CORS 跨域）</span>
+            </label>
+          </section>
+          <section class="imggen-pane" id="pane-imggen-zhihuiji" data-imggen-pane="zhihuiji" role="tabpanel" aria-labelledby="tab-imggen-zhihuiji">
+            <div class="zhj-health" id="zhj-health-card" data-state="checking" aria-live="polite">
+              <div class="zhj-health-top">
+                <span class="zhj-health-title">智绘姬实时体检</span>
+                <button type="button" class="cfg-inline-btn" id="btn-zhj-refresh">刷新体检</button>
+              </div>
+              <div class="zhj-health-rows">
+                <div class="zhj-health-row">插件安装：<strong id="zhj-health-present">检查中…</strong></div>
+                <div class="zhj-health-row">总开关：<strong id="zhj-health-enabled">检查中…</strong></div>
+                <div class="zhj-health-row">当前后端：<strong id="zhj-health-mode">检查中…</strong></div>
+                <div class="zhj-health-row">酒馆宿主：<strong id="zhj-health-host">检查中…</strong></div>
+              </div>
+              <div class="zhj-health-msg" id="zhj-health-msg">正在向酒馆宿主查询 st-chatu8 状态…</div>
+            </div>
+            <div class="cfg-row">
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-zhj-res">分辨率</label>
+                <select class="cfg-select" id="cfg-zhj-res">
+                  <option value="1344x768">1344×768</option>
+                  <option value="1536x864">1536×864</option>
+                  <option value="1024x576">1024×576</option>
+                  <option value="1024x1024">1024×1024</option>
+                </select>
+              </div>
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-zhj-timeout">超时（秒）</label>
+                <input class="cfg-input" id="cfg-zhj-timeout" type="number" min="15" max="300" step="1" inputmode="numeric" />
+              </div>
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-zhj-extra">附加提示词后缀</label>
+              <textarea class="cfg-textarea" id="cfg-zhj-extra" spellcheck="false"></textarea>
+            </div>
+          </section>
+        </div>
+        <div class="imggen-foot">
+          <div class="imggen-status" id="imggen-test-msg" role="status" aria-live="polite"></div>
+          <button type="button" class="imggen-action" id="btn-imggen-test">🧪 测试连通</button>
+          <button type="button" class="imggen-action is-primary" id="btn-imggen-save">💾 保存配置</button>
+          <button type="button" class="imggen-action" id="btn-imggen-close">✕ 关闭</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <!-- 极简模拟酒馆预填条 -->
@@ -717,19 +1184,30 @@
 <script>
 // 双镜像容灾加载：依次加载 5 份本地/云端数据模块 + MapLibre GL JS v5（gcore 主镜像 + testingcf 备镜像）
 (function loadAllAndBoot() {
+  // 桌面右上与手机顶栏共用同一套三路关闭：postMessage 父级、顶层兜底、同源直接 close()。
+  function requestCloseMap(ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    try { window.parent.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e1) {}
+    try { if (window.top && window.top !== window.parent) window.top.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e2) {}
+    try {
+      if (window.parent && window.parent.__SHN_EARTH_MAP__ && typeof window.parent.__SHN_EARTH_MAP__.close === 'function') {
+        window.parent.__SHN_EARTH_MAP__.close();
+      }
+    } catch (_e3) {}
+  }
+  function bindEarlyExitButton(id) {
+    var btn = document.getElementById(id);
+    if (!btn || btn.dataset.boundClose) return;
+    btn.dataset.boundClose = '1';
+    btn.addEventListener('click', requestCloseMap);
+  }
+  bindEarlyExitButton('btn-exit-fullscreen');
+  bindEarlyExitButton('btn-mob-exit');
+
   if (window.__SHN_EARTH_EMBED__) {
     document.body.classList.add('is-st-embed');
     var earlyExitBtn = document.getElementById('btn-exit-fullscreen');
-    if (earlyExitBtn && !earlyExitBtn.dataset.boundClose) {
-      earlyExitBtn.dataset.boundClose = '1';
-      earlyExitBtn.style.display = 'inline-flex';
-      earlyExitBtn.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        try { window.parent.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e1) {}
-        try { if (window.top && window.top !== window.parent) window.top.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e2) {}
-        try { if (window.parent && window.parent.__SHN_EARTH_MAP__ && typeof window.parent.__SHN_EARTH_MAP__.close === 'function') window.parent.__SHN_EARTH_MAP__.close(); } catch (_e3) {}
-      });
-    }
+    if (earlyExitBtn) earlyExitBtn.style.display = 'inline-flex';
     var earlyNarrowBtn = document.getElementById('btn-narrow');
     if (earlyNarrowBtn) earlyNarrowBtn.style.display = 'none';
   }
@@ -774,6 +1252,7 @@
     'data/world_atlas_data.js',
     'data/modern_4level_data.js',
     'data/global_25d_scenes.js',
+    'data/image_gen_bridge.js',
     'data/obsidian_vector_styles.js'
   ];
   var mapLibreUrls = [
@@ -798,6 +1277,7 @@ function bootApp() {
   var DATA_25D = window.__SHN_MODERN_4LEVEL_DATA__;
   var GLOBAL_25D = window.__SHN_GLOBAL_25D__;
   var STYLES = window.__SHN_OBSIDIAN_STYLES__;
+  var IMG_GEN = window.__SHN_EARTH_IMG_GEN__ || null;
   if (!WORLD || !DATA_25D || !GLOBAL_25D || !STYLES || !window.maplibregl) return;
 
   function get25dTarget(p) {
@@ -984,7 +1464,15 @@ function bootApp() {
     panoPoiId: 'bund_rooftop_club',
     panoSplit: false,
     panoSplitPct: 50,
-    panoCam: { x: 0, y: 0, scale: 1, minScale: 0.25, maxScale: 3.4 }
+    panoCam: { x: 0, y: 0, scale: 1, minScale: 0.25, maxScale: 3.4 },
+    panoSharp: true,
+    panoCommitted: false,
+    panoLayoutScale: 1,
+    panoPlace: null,
+    panoCustom: null,
+    slotPrompts: {},
+    slotBusy: false,
+    slotOpenToken: 0
   };
 
   var mapStage = document.getElementById('map-stage');
@@ -1042,6 +1530,9 @@ function bootApp() {
   }
 
   // ==================== 初始化 MapLibre GL JS v5 真实 3D 地球仪 ====================
+  var mobileMedia = window.matchMedia('(max-width: 768px)');
+  var isMobileUi = mobileMedia.matches;
+  document.body.classList.toggle('is-mobile-ui', isMobileUi);
   var map = new maplibregl.Map({
     container: 'map-canvas',
     style: STYLES.buildStyle({ theme: state.theme, forceSatellite: state.forceSatellite, category: state.category, satProvider: state.satProvider, pureZh: state.pureZh, useAmapRoads: state.useAmapRoads }),
@@ -1051,10 +1542,12 @@ function bootApp() {
     bearing: 0,
     maxPitch: 0,
     minZoom: 1.15,
-    maxZoom: 18.5,
+    maxZoom: 19.2,
     antialias: true,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 3),
+    maxTileCacheSize: 160,
     localIdeographFontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-    attributionControl: true
+    attributionControl: { compact: isMobileUi }
   });
 
   var diagErrors = [];
@@ -1583,7 +2076,11 @@ function bootApp() {
 
   function renderPreviewCard() {
     var p = state.selectedPlace;
-    if (!p) { previewCard.classList.add('is-hidden'); return; }
+    if (!p) {
+      previewCard.classList.add('is-hidden');
+      syncPreviewAvoidance();
+      return;
+    }
     previewCard.classList.remove('is-hidden');
     previewCard.classList.toggle('is-expanded', state.expandedDetail);
 
@@ -1690,6 +2187,22 @@ function bootApp() {
         fillSimInput(a.text || '', a.label);
       });
     });
+    syncPreviewAvoidance();
+  }
+
+  function syncPreviewAvoidance() {
+    var open = !previewCard.classList.contains('is-hidden') && Boolean(state.selectedPlace);
+    document.body.classList.toggle('has-preview-open', open);
+    if (!open) {
+      document.documentElement.style.setProperty('--preview-avoid', '0px');
+      return;
+    }
+    requestAnimationFrame(function () {
+      if (!document.body.classList.contains('has-preview-open')) return;
+      var rect = previewCard.getBoundingClientRect();
+      var avoid = Math.min(rect.height + 18, Math.max(96, window.innerHeight - 260));
+      document.documentElement.style.setProperty('--preview-avoid', Math.max(0, Math.round(avoid)) + 'px');
+    });
   }
 
   function fillSimInput(txt, label) {
@@ -1711,6 +2224,7 @@ function bootApp() {
     state.selectedPlace = null;
     if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
     previewCard.classList.add('is-hidden');
+    syncPreviewAvoidance();
     map.flyTo({ center: [108.5, 30.0], zoom: 1.75, pitch: 0, bearing: 0, duration: 1200, essential: true });
   }
 
@@ -1746,107 +2260,381 @@ function bootApp() {
     }
   }
 
-  // ==================== 全球 14 组 Nano Banana 3 2.5D 像素锁位昼夜实景画板 ====================
+  // ==================== 2.5D 像素锁位昼夜实景 / 自绘 / 原生待绘槽位 ====================
   var panoModal = document.getElementById('pano-modal');
   var panoStage = document.getElementById('pano-stage');
   var panoCamera = document.getElementById('pano-camera');
   var panoBoard = document.getElementById('pano-board');
+  var panoSlotLayer = document.getElementById('pano-slot-layer');
   var panoCrumb = document.getElementById('pano-crumb');
   var panoPoiCard = document.getElementById('pano-poi-card');
   var panoTimeBox = document.getElementById('pano-time-box');
   var panoSlider = document.getElementById('pano-slider');
   var panoTimeReadout = document.getElementById('pano-time-readout');
   var btnPanoSplit = document.getElementById('btn-pano-split');
+  var btnPanoSharp = document.getElementById('btn-pano-sharp');
+  var btnPanoGenNight = document.getElementById('btn-pano-gen-night');
+  var btnPanoRegen = document.getElementById('btn-pano-regen');
+  var btnPanoDelCustom = document.getElementById('btn-pano-del-custom');
   var BOARD_W = 1600, BOARD_H = 900;
+  var panoCommitTimer = 0;
+  var panoBusy = false;
+  var panoPointers = new Map();
+  var pPinch = { active: false, startDist: 1, startMid: { x: 0, y: 0 }, startScale: 1, startX: 0, startY: 0 };
+  var pDrag = { on: false, sx: 0, sy: 0, cx: 0, cy: 0, startTime: 0, moved: false };
+  var panoLastTap = { t: 0, x: 0, y: 0 };
+
+  function getProviderLabel(cfg) {
+    if (!IMG_GEN) return '生图接口未加载';
+    cfg = cfg || IMG_GEN.getConfig();
+    if (cfg.provider === 'zhihuiji') return '🎨 智绘姬 (st-chatu8)';
+    return '🍌 Banana · ' + ((cfg.banana && cfg.banana.model) || '未选模型');
+  }
+
+  function getDefaultPrompt(place, kind) {
+    if (IMG_GEN && typeof IMG_GEN.buildDefaultPrompts === 'function') {
+      var prompts = IMG_GEN.buildDefaultPrompts(place, place && place.cityId ? CITIES[place.cityId] : null, place && COUNTRY_MAP[place.country]);
+      if (prompts && prompts[kind]) return prompts[kind];
+    }
+    var loc = place ? place.name : 'Landmark';
+    return kind === 'night'
+      ? 'Exact same camera angle, exact same building layout and pixel-locked geometry as the reference image, transform into a dramatic luxury night scene of ' + loc + ', glowing golden architectural lighting, zero text labels, zero watermark, 16:9 wide angle'
+      : 'Ultra-detailed 2.5D architectural isometric aerial diorama of ' + loc + ', realistic urban buildings, clear daylight, sharp architectural edges, zero text labels, zero watermark, 16:9 wide angle';
+  }
+
+  function getFirstPlaceAction(place) {
+    var a = place && place.actions && place.actions[0];
+    return {
+      label: '前往『' + ((place && place.name) || '此处') + '』逛逛',
+      text: (a && a.text) || ('我沿着地图指引前往' + ((place && place.name) || '此处') + '，打算在附近转转看看最新动向。')
+    };
+  }
+
+  function setPanoSlotMode(slotMode) {
+    panoModal.classList.toggle('is-slot-mode', Boolean(slotMode));
+    panoStage.classList.toggle('is-slot-mode', Boolean(slotMode));
+    panoSlotLayer.classList.toggle('is-visible', Boolean(slotMode));
+    panoCamera.style.display = slotMode ? 'none' : 'block';
+  }
+
+  function setCustomTopActions(show) {
+    [btnPanoGenNight, btnPanoRegen, btnPanoDelCustom].forEach(function (b) {
+      if (b) b.classList.toggle('is-hidden', !show);
+    });
+  }
+
+  function setPanoActionBusy(busy) {
+    panoBusy = Boolean(busy);
+    [btnPanoGenNight, btnPanoRegen, btnPanoDelCustom].forEach(function (b) { if (b) b.disabled = panoBusy; });
+    var gen = document.getElementById('slot-gen-day');
+    if (gen) gen.disabled = panoBusy;
+    var hint = document.getElementById('pano-hint-gen-night');
+    if (hint) hint.disabled = panoBusy;
+  }
+
+  function setSlotStatus(text, kind) {
+    var el = document.getElementById('slot-gen-status');
+    if (!el) return;
+    el.textContent = String(text || '');
+    el.className = 'slot-status' + (kind ? ' is-' + kind : '');
+  }
+
+  function setCustomStatus(text, kind) {
+    var el = document.getElementById('custom-gen-status');
+    if (!el) return;
+    el.textContent = String(text || '');
+    el.className = 'slot-status' + (kind ? ' is-' + kind : '');
+  }
+
+  function refreshSlotChannelPill() {
+    var el = document.getElementById('slot-channel-pill');
+    if (!el) return;
+    el.textContent = '当前通道：' + getProviderLabel() + ' · 点击切换 / 配置';
+  }
+
+  function getSlotInitialHint() {
+    if (!IMG_GEN) return { text: '生图桥接没有加载成功，请刷新地图后再试。', kind: 'error' };
+    var cfg = IMG_GEN.getConfig();
+    if (cfg.provider === 'banana') {
+      if (!cfg.banana.baseUrl || !cfg.banana.apiKey) {
+        return { text: '还差 Banana 接口地址或 API Key。点「⚙ 配置生图接口」补齐后，再回来生成。', kind: '' };
+      }
+      return { text: '已选 ' + getProviderLabel(cfg) + '。点「✦ 生成 2.5D 实景（日图）」开始绘制。', kind: '' };
+    }
+    return { text: '已选 ' + getProviderLabel(cfg) + '。建议先点配置确认智绘姬体检就绪，再回来生成。', kind: '' };
+  }
+
+  function renderSlotLoading(place) {
+    panoSlotLayer.innerHTML =
+      '<div class="slot-inner"><section class="slot-card" aria-label="2.5D 待绘槽位">' +
+        '<div class="slot-eyebrow">2.5D 实景待绘 · 正在读取本地画库</div>' +
+        '<h2 class="slot-title">' + escHtml(place.name) + '</h2>' +
+        '<div class="slot-status">正在查看这台设备里是否已有你生成过的 2.5D 自绘图…</div>' +
+      '</section></div>';
+  }
+
+  function renderSlotPoiCard(place) {
+    panoPoiCard.innerHTML =
+      '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
+      '<div style="font-size:11.5px;line-height:1.55;color:#cbd5e1;">这里还没有 2.5D 实景。填好上方英文提示词并生成日图后，会自动存进这台设备，下次打开就直接看实景。</div>' +
+      '<div class="pano-poi-actions">' +
+        '<button type="button" class="pano-mini-btn active" id="slot-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
+        '<button type="button" class="pano-mini-btn" id="slot-quick-gen">✦ 生成 2.5D 实景</button>' +
+      '</div>';
+    var pf = document.getElementById('slot-prefill');
+    if (pf) pf.addEventListener('click', function () {
+      var a = getFirstPlaceAction(place);
+      fillSimInput(a.text, a.label);
+    });
+    var qg = document.getElementById('slot-quick-gen');
+    if (qg) qg.addEventListener('click', function () {
+      if (state.panoMode === 'SLOT' && state.panoScopeId === place.id) startSlotDayGeneration(place);
+    });
+  }
+
+  function renderSlotCard(place) {
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country];
+    var region = [(coObj ? coObj.name : ''), (cityObj ? cityObj.name : ''), (place.zone || '')].filter(Boolean).join(' · ') || '全球坐标';
+    var lat = Number(place.lat), lon = Number(place.lon);
+    var coord = (isFinite(lat) && isFinite(lon)) ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '坐标待补充';
+    if (!state.slotPrompts[place.id]) state.slotPrompts[place.id] = getDefaultPrompt(place, 'day');
+    var hint = getSlotInitialHint();
+
+    panoSlotLayer.innerHTML =
+      '<div class="slot-inner"><section class="slot-card" aria-label="2.5D 实景待绘槽位">' +
+        '<div class="slot-eyebrow">2.5D 实景待绘 · 原生 1:1 槽位</div>' +
+        '<h2 class="slot-title">' + escHtml(place.name) + '</h2>' +
+        '<div class="slot-meta">' + escHtml(region) + ' · 经纬度 ' + escHtml(coord) + '</div>' +
+        '<p class="slot-summary">' + escHtml(place.summary || '这里已经接入全球中文地图坐标，还没有专属 2.5D 实景。你可以用自己的 Banana 接口或智绘姬画一张。') + '</p>' +
+        '<button type="button" class="slot-channel-btn" id="slot-channel-pill">当前通道：' + escHtml(getProviderLabel()) + ' · 点击切换 / 配置</button>' +
+        '<label class="slot-label" for="slot-prompt">英文 2.5D 提示词（可改）</label>' +
+        '<textarea class="slot-prompt" id="slot-prompt" spellcheck="false" autocomplete="off">' + escHtml(state.slotPrompts[place.id]) + '</textarea>' +
+        '<div class="slot-primary-row">' +
+          '<button type="button" class="slot-primary-btn" id="slot-gen-day">✦ 生成 2.5D 实景（日图）</button>' +
+          '<button type="button" class="slot-secondary-btn" id="slot-open-cfg">⚙ 配置生图接口</button>' +
+        '</div>' +
+        '<div class="slot-status' + (hint.kind ? ' is-' + hint.kind : '') + '" id="slot-gen-status" role="status" aria-live="polite">' + escHtml(hint.text) + '</div>' +
+        '<div class="slot-demo-row">' +
+          '<span class="slot-label">先看已成片：</span>' +
+          '<button type="button" class="slot-secondary-btn" id="slot-go-bund">看外滩 2.5D 示范</button>' +
+          '<button type="button" class="slot-secondary-btn" id="slot-go-ljz">看陆家嘴 2.5D 示范</button>' +
+        '</div>' +
+      '</section></div>';
+
+    var promptEl = document.getElementById('slot-prompt');
+    if (promptEl) promptEl.addEventListener('input', function () { state.slotPrompts[place.id] = promptEl.value; });
+    var channelBtn = document.getElementById('slot-channel-pill');
+    if (channelBtn) channelBtn.addEventListener('click', function () { openImgGenModal(); });
+    var cfgBtn = document.getElementById('slot-open-cfg');
+    if (cfgBtn) cfgBtn.addEventListener('click', function () { openImgGenModal(); });
+    var genBtn = document.getElementById('slot-gen-day');
+    if (genBtn) genBtn.addEventListener('click', function () { startSlotDayGeneration(place); });
+    var demoBund = document.getElementById('slot-go-bund');
+    if (demoBund) demoBund.addEventListener('click', function () { open25dPanorama('L4', 'bund'); });
+    var demoLjz = document.getElementById('slot-go-ljz');
+    if (demoLjz) demoLjz.addEventListener('click', function () { open25dPanorama('L4', 'lujiazui'); });
+  }
 
   function open25dPanorama(mode, scopeId, focusPoiId) {
     stopAutoSpin();
     var sc = get25dScene(mode, scopeId);
     if (!sc) return;
+    closeMobileLayers();
+    state.panoLayoutScale = 1;
+    state.panoCommitted = false;
+    state.slotOpenToken++;
+    panoBusy = false;
+    setPanoActionBusy(false);
     state.panoOpen = true;
     state.panoMode = mode;
     state.panoScopeId = scopeId;
     state.panoPoiId = (focusPoiId && sc.pois.some(function (x) { return x.id === focusPoiId; })) ? focusPoiId : sc.pois[0].id;
+    state.panoPlace = null;
+    state.panoCustom = null;
     state.panoSplit = false;
     btnPanoSplit.classList.remove('active');
     panoTimeBox.style.display = 'flex';
     panoSlider.min = '6'; panoSlider.max = '24'; panoSlider.step = '0.1'; panoSlider.value = String(state.hour);
+    setPanoSlotMode(false);
+    setCustomTopActions(false);
     panoModal.classList.add('is-open');
     render25dPanorama();
     requestAnimationFrame(resetPanoCam);
   }
 
-  // 尚未生成 Nano Banana 3 2.5D 图的区域：统一在 2.5D 实景画板内展示待绘槽位与参考坐标/生图提示，绝不切 3D 环绕
-  function open25dPendingSlot(place) {
+  // 待绘槽位：先异步查 IndexedDB 自绘图；有图直接进 CUSTOM，无图才展示原生 1:1 卡片。
+  function open25dPendingSlot(place, options) {
+    if (!place) return;
+    options = options || {};
+    stopAutoSpin();
+    closeMobileLayers();
+    var token = ++state.slotOpenToken;
+    panoBusy = false;
+    setPanoActionBusy(false);
+    if (!place.id) place.id = 'pending_' + Date.now();
     state.panoOpen = true;
     state.panoMode = 'SLOT';
     state.panoScopeId = place.id;
+    state.panoPoiId = null;
+    state.panoPlace = place;
+    state.panoCustom = null;
+    state.panoSplit = false;
+    btnPanoSplit.classList.remove('active');
     panoTimeBox.style.display = 'none';
     panoModal.classList.add('is-open');
-    var cityObj = place.cityId ? CITIES[place.cityId] : null;
-    var coObj = COUNTRY_MAP[place.country];
-    var promptEn = 'Ultra-detailed 2.5D architectural isometric aerial diorama of ' + (place.name) + ' (' + (cityObj ? cityObj.name : '') + '), realistic urban landmarks, clean daylight photography, zero text labels, zero watermark, 16:9 wide angle';
-
+    setCustomTopActions(false);
+    setPanoSlotMode(true);
     panoCrumb.innerHTML =
-      '<span style="color:#e6c278;">2.5D Banana 实景槽位</span>' +
-      '<span style="opacity:.45;">▸</span><span>' + escHtml(place.name) + '</span>' +
-      '<button type="button" class="pano-mini-btn active" id="slot-demo-bund">预览已成片：上海外滩 2.5D →</button>';
+      '<span style="color:#e6c278;">2.5D 待绘槽位</span>' +
+      '<span style="opacity:.45;">▸</span><span>' + escHtml(place.name) + '</span>';
+    renderSlotPoiCard(place);
+    renderSlotLoading(place);
 
-    panoBoard.innerHTML =
-      '<div style="width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%, #192233 0%, #0b1019 72%);padding:48px;">' +
-        '<div style="max-width:760px;width:100%;background:rgba(15,20,29,0.92);border:1px solid rgba(230,194,120,0.38);border-radius:20px;padding:34px 38px;color:#f2f4f8;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(0,0,0,0.6);">' +
-          '<div style="font-size:13px;font-weight:700;color:#e6c278;letter-spacing:0.5px;">NANO BANANA 3 · 2.5D 昼夜实景待绘制槽位</div>' +
-          '<div style="font-family:var(--font-serif);font-size:32px;font-weight:700;">' + escHtml(place.name) + '</div>' +
-          '<div style="font-size:15px;color:#98a4b8;">' + escHtml((coObj ? coObj.name + ' · ' : '') + (place.zone || '')) + ' · 坐标 ' + place.lat.toFixed(4) + ', ' + place.lon.toFixed(4) + '</div>' +
-          '<div style="font-size:15px;line-height:1.65;color:#dbe3ee;">' + escHtml(place.summary || '该区域已接入全球统一中文矢量坐标，等待使用 Nano Banana 3 生成日/夜像素锁位 2.5D 实景双图后直接替换本槽位。') + '</div>' +
-          '<div style="background:rgba(8,12,18,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:14px 16px;font-size:13px;color:#cbd5e1;line-height:1.55;">' +
-            '<div style="color:#e6c278;font-weight:700;margin-bottom:6px;">建议 Banana 3 生图母图提示词（日图 t2i + 夜图 i2i 像素锁位）：</div>' +
-            '<code>' + escHtml(promptEn) + '</code>' +
-          '</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">' +
-            '<button type="button" class="pano-close-btn" id="slot-go-bund" style="font-size:14px;padding:10px 18px;">看已画好的外滩 2.5D 实景示范 →</button>' +
-            '<button type="button" class="pano-mini-btn active" id="slot-go-ljz" style="font-size:14px;padding:10px 16px;">看陆家嘴 2.5D 实景示范 →</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
+    if (options.skipCache || !IMG_GEN || typeof IMG_GEN.getCachedScene !== 'function') {
+      renderSlotCard(place);
+      return;
+    }
+    Promise.resolve(IMG_GEN.getCachedScene(place.id)).then(function (cached) {
+      if (token !== state.slotOpenToken || !state.panoOpen || state.panoScopeId !== place.id) return;
+      if (cached && cached.dayImage) open25dCustomScene(place, cached);
+      else renderSlotCard(place);
+    }).catch(function () {
+      if (token !== state.slotOpenToken || !state.panoOpen || state.panoScopeId !== place.id) return;
+      renderSlotCard(place);
+    });
+  }
 
-    var act0 = (place.actions || [])[0];
-    panoPoiCard.innerHTML =
-      '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
-      '<div style="font-size:11.5px;color:#cbd5e1;">该区域已取消 3D 环绕；刷新 gflow 登录态后随时可补画 Nano Banana 3 2.5D 日夜双图接入此画板。</div>' +
-      (act0 && act0.text ? '<div><button type="button" class="pano-mini-btn active" id="slot-prefill">' + escHtml(act0.label) + ' ↗</button></div>' : '');
-
-    document.getElementById('slot-demo-bund').addEventListener('click', function () { open25dPanorama('L4', 'bund'); });
-    document.getElementById('slot-go-bund').addEventListener('click', function () { open25dPanorama('L4', 'bund'); });
-    document.getElementById('slot-go-ljz').addEventListener('click', function () { open25dPanorama('L4', 'lujiazui'); });
-    var pf = document.getElementById('slot-prefill');
-    if (pf && act0) pf.addEventListener('click', function () { fillSimInput(act0.text, act0.label); });
+  function open25dCustomScene(place, record) {
+    if (!place || !record || !record.dayImage) return;
+    stopAutoSpin();
+    closeMobileLayers();
+    state.panoLayoutScale = 1;
+    state.panoCommitted = false;
+    state.slotOpenToken++;
+    panoBusy = false;
+    setPanoActionBusy(false);
+    state.panoOpen = true;
+    state.panoMode = 'CUSTOM';
+    state.panoScopeId = place.id;
+    state.panoPoiId = null;
+    state.panoPlace = place;
+    state.panoCustom = record;
+    state.panoSplit = false;
+    btnPanoSplit.classList.remove('active');
+    if (record.dayPrompt) state.slotPrompts[place.id] = record.dayPrompt;
+    panoTimeBox.style.display = 'flex';
+    panoSlider.min = '6'; panoSlider.max = '24'; panoSlider.step = '0.1'; panoSlider.value = String(state.hour);
+    setPanoSlotMode(false);
+    setCustomTopActions(true);
+    panoModal.classList.add('is-open');
+    renderCustomPanorama(record);
     requestAnimationFrame(resetPanoCam);
   }
 
   function close25dPanorama() {
+    state.slotOpenToken++;
     state.panoOpen = false;
-    panoModal.classList.remove('is-open');
+    panoBusy = false;
+    clearTimeout(panoCommitTimer);
+    panoCommitTimer = 0;
+    panoPointers.clear();
+    pPinch.active = false;
+    pDrag.on = false;
+    panoStage.classList.remove('is-dragging');
+    setPanoActionBusy(false);
+    panoModal.classList.remove('is-open', 'is-slot-mode');
+    panoStage.classList.remove('is-slot-mode');
+    panoSlotLayer.classList.remove('is-visible');
+    panoCamera.style.display = 'block';
+    state.panoPlace = null;
+    state.panoCustom = null;
+    closeMobileLayers();
   }
 
   function resetPanoCam() {
+    if (!state.panoOpen || state.panoMode === 'SLOT') return;
+    clearTimeout(panoCommitTimer);
+    panoCommitTimer = 0;
+    panoPointers.clear();
+    pPinch.active = false;
+    pDrag.on = false;
+    panoStage.classList.remove('is-dragging');
     var r = panoStage.getBoundingClientRect();
     var w = Math.max(260, r.width), h = Math.max(200, r.height);
     var fit = Math.min(w / BOARD_W, h / BOARD_H);
     state.panoCam.minScale = Math.max(0.24, fit * 0.85);
     state.panoCam.maxScale = Math.max(3.0, fit * 4.0);
-    state.panoCam.scale = state.narrow ? Math.max(fit, Math.min(w / BOARD_W, h / BOARD_H) * 1.1) : fit;
+    var mobilePortrait = window.innerWidth <= 768 && window.innerHeight > window.innerWidth;
+    if (mobilePortrait) {
+      state.panoCam.scale = Math.max(fit * 1.45, (h * 0.56) / BOARD_H);
+    } else if (state.narrow) {
+      state.panoCam.scale = Math.max(fit, Math.min(w / BOARD_W, h / BOARD_H) * 1.1);
+    } else {
+      state.panoCam.scale = fit;
+    }
+    state.panoLayoutScale = 1;
+    state.panoCommitted = false;
+    panoBoard.style.width = BOARD_W + 'px';
+    panoBoard.style.height = BOARD_H + 'px';
+    panoBoard.style.setProperty('--pano-pin-inv', '1');
+    panoBoard.removeAttribute('data-crisp-layout');
+    panoStage.removeAttribute('data-pano-committed');
     state.panoCam.x = (w - BOARD_W * state.panoCam.scale) / 2;
     state.panoCam.y = (h - BOARD_H * state.panoCam.scale) / 2;
     applyPanoCam();
+    schedulePanoCommit(130);
   }
 
   function applyPanoCam() {
+    if (state.panoMode === 'SLOT') return;
     var r = panoStage.getBoundingClientRect();
     var sw = BOARD_W * state.panoCam.scale, sh = BOARD_H * state.panoCam.scale;
     state.panoCam.x = sw <= r.width ? (r.width - sw) / 2 : Math.min(50, Math.max(r.width - sw - 50, state.panoCam.x));
     state.panoCam.y = sh <= r.height ? (r.height - sh) / 2 : Math.min(50, Math.max(r.height - sh - 50, state.panoCam.y));
-    panoCamera.style.transform = 'translate3d(' + state.panoCam.x.toFixed(1) + 'px,' + state.panoCam.y.toFixed(1) + 'px,0) scale(' + state.panoCam.scale.toFixed(4) + ')';
+    var renderScale = state.panoCam.scale / Math.max(0.0001, state.panoLayoutScale);
+    panoCamera.style.transform = 'translate3d(' + state.panoCam.x.toFixed(2) + 'px,' + state.panoCam.y.toFixed(2) + 'px,0) scale(' + renderScale.toFixed(5) + ')';
+    panoCamera.dataset.renderScale = renderScale.toFixed(5);
+    panoBoard.style.setProperty('--pano-pin-inv', (1 / Math.max(0.0001, renderScale)).toFixed(5));
+    panoStage.dataset.panoScale = state.panoCam.scale.toFixed(4);
+    panoStage.dataset.panoCommitted = state.panoCommitted ? '1' : '0';
+  }
+
+  function schedulePanoCommit(delay) {
+    clearTimeout(panoCommitTimer);
+    panoCommitTimer = setTimeout(commitPanoCrispLayout, typeof delay === 'number' ? delay : 130);
+  }
+
+  // 手势/滚轮停下 130ms 后，把缩放真正烘进画板布局尺寸，摄像头回到 scale(1)，避免被浏览器锁成低清图层。
+  function commitPanoCrispLayout() {
+    panoCommitTimer = 0;
+    if (!state.panoOpen || state.panoMode === 'SLOT') return;
+    var s = Math.max(0.05, state.panoCam.scale);
+    panoBoard.style.width = (BOARD_W * s).toFixed(2) + 'px';
+    panoBoard.style.height = (BOARD_H * s).toFixed(2) + 'px';
+    state.panoLayoutScale = s;
+    state.panoCommitted = true;
+    panoCamera.style.transform = 'translate3d(' + state.panoCam.x.toFixed(2) + 'px,' + state.panoCam.y.toFixed(2) + 'px,0) scale(1)';
+    panoCamera.dataset.renderScale = '1';
+    panoBoard.style.setProperty('--pano-pin-inv', '1');
+    panoBoard.setAttribute('data-crisp-layout', '1');
+    panoStage.dataset.panoCommitted = '1';
+    panoStage.dataset.panoScale = s.toFixed(4);
+    syncPanoImageFilters();
+  }
+
+  function syncPanoImageFilters() {
+    var sharpOn = Boolean(state.panoSharp && state.panoCommitted && state.panoCam.scale > 1.25);
+    var sharpToken = sharpOn ? 'url("#shn-pano-sharp")' : '';
+    var simulatedNight = Boolean(state.panoMode === 'CUSTOM' && state.panoCustom && !state.panoCustom.nightImage);
+    panoBoard.querySelectorAll('.pano-img').forEach(function (img) {
+      var parts = [];
+      if (sharpToken) parts.push(sharpToken);
+      if (simulatedNight && img.classList.contains('pano-night-img')) {
+        parts.push('brightness(0.42) saturate(0.9) contrast(1.12) sepia(0.16) hue-rotate(195deg)');
+      }
+      img.style.filter = parts.length ? parts.join(' ') : 'none';
+    });
   }
 
   function applyPanoLighting() {
@@ -1877,6 +2665,7 @@ function bootApp() {
       panoTimeReadout.textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ph;
       document.querySelectorAll('[data-phour]').forEach(function (b) { b.classList.toggle('active', Math.abs(Number(b.getAttribute('data-phour')) - h) < 0.8); });
     }
+    syncPanoImageFilters();
   }
 
   function render25dPanorama() {
@@ -1910,7 +2699,7 @@ function bootApp() {
     sc.pois.forEach(function (poi) {
       var isSel = poi.id === selPoi.id;
       pinsHtml +=
-        '<div class="pano-pin' + (isSel ? ' is-sel' : '') + '" data-ppoi="' + escHtml(poi.id) + '" style="left:' + (poi.x * BOARD_W).toFixed(1) + 'px;top:' + (poi.y * BOARD_H).toFixed(1) + 'px;">' +
+        '<div class="pano-pin' + (isSel ? ' is-sel' : '') + '" data-ppoi="' + escHtml(poi.id) + '" style="left:' + (poi.x * 100).toFixed(3) + '%;top:' + (poi.y * 100).toFixed(3) + '%;">' +
           '<div class="pano-pin-label"><span>' + escHtml(poi.name) + '</span>' + (poi.drillTo ? '<span style="font-size:10px;opacity:.85;">→微距</span>' : '') + '</div>' +
         '</div>';
     });
@@ -1919,7 +2708,7 @@ function bootApp() {
     var dayUrl = window.__SHN_RESOLVE_ASSET__(sc.assets.day, 0);
     var nightUrl = window.__SHN_RESOLVE_ASSET__(sc.assets.night, 0);
     panoBoard.innerHTML =
-      '<img class="pano-img" src="' + escHtml(dayUrl) + '" alt="昼" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.day).replace(/"/g, '&quot;') + ')"/>' +
+      '<img class="pano-img pano-day-img" src="' + escHtml(dayUrl) + '" alt="昼" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.day).replace(/"/g, '&quot;') + ')"/>' +
       '<div class="pano-night-wrap"><img class="pano-img pano-night-img" src="' + escHtml(nightUrl) + '" alt="夜" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.night).replace(/"/g, '&quot;') + ')"/></div>' +
       '<div class="pano-dusk"></div><div class="pano-split-line"></div>' + pinsHtml;
 
@@ -1952,33 +2741,319 @@ function bootApp() {
     applyPanoLighting();
   }
 
-  // 全景画板平移缩放手势
-  var pDrag = { on: false, sx: 0, sy: 0, cx: 0, cy: 0 };
-  panoStage.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('.pano-pin')) return;
-    pDrag.on = true; pDrag.sx = e.clientX; pDrag.sy = e.clientY;
-    pDrag.cx = state.panoCam.x; pDrag.cy = state.panoCam.y;
-    panoStage.classList.add('is-dragging');
-    panoStage.setPointerCapture(e.pointerId);
-  });
-  panoStage.addEventListener('pointermove', function (e) {
-    if (!pDrag.on) return;
-    state.panoCam.x = pDrag.cx + (e.clientX - pDrag.sx);
-    state.panoCam.y = pDrag.cy + (e.clientY - pDrag.sy);
-    applyPanoCam();
-  });
-  panoStage.addEventListener('pointerup', function () { pDrag.on = false; panoStage.classList.remove('is-dragging'); });
-  panoStage.addEventListener('wheel', function (e) {
-    e.preventDefault();
+  function renderCustomPanorama(record) {
+    var place = state.panoPlace;
+    if (!place || !record || !record.dayImage) return;
+    var hasRealNight = Boolean(record.nightImage);
+    var nightSrc = hasRealNight ? record.nightImage : record.dayImage;
+    panoCrumb.innerHTML =
+      '<span style="color:#e6c278;">自绘 2.5D 实景</span>' +
+      '<span style="opacity:.45;">▸</span><span>' + escHtml(place.name) + '</span>' +
+      '<span style="opacity:.64;font-size:11px;">' + (hasRealNight ? '日 / 夜双图已就绪' : '当前只有日图 · 夜态为光影模拟') + '</span>';
+    panoBoard.innerHTML =
+      '<img class="pano-img pano-day-img" src="' + escHtml(record.dayImage) + '" alt="自绘 2.5D 日景" draggable="false"/>' +
+      '<div class="pano-night-wrap"><img class="pano-img pano-night-img" src="' + escHtml(nightSrc) + '" alt="' + (hasRealNight ? '自绘 2.5D 夜景' : '模拟夜态') + '" draggable="false"/></div>' +
+      '<div class="pano-dusk"></div><div class="pano-split-line"></div>';
+    renderCustomPoiCard(place, record);
+    applyPanoLighting();
+  }
+
+  function renderCustomPoiCard(place, record) {
+    var hasRealNight = Boolean(record && record.nightImage);
+    var hintHtml = hasRealNight ? '' :
+      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">现在只有日图，夜晚先用冷色光影模拟。点「🌙 生成像素锁位夜图」，会以这张日图为参考生成真夜景。</div>' +
+      '<button type="button" class="pano-mini-btn active" id="pano-hint-gen-night">🌙 生成像素锁位夜图</button>';
+    panoPoiCard.innerHTML =
+      '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
+      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">' + escHtml(place.summary || '这张 2.5D 实景由你生成，保存在当前浏览器。') + '</div>' +
+      hintHtml +
+      '<div class="pano-poi-actions">' +
+        '<button type="button" class="pano-mini-btn active" id="custom-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
+      '</div>' +
+      '<div class="slot-status" id="custom-gen-status" role="status" aria-live="polite" style="min-height:0;padding:5px 8px;font-size:11px;">' +
+        (hasRealNight ? '日图与真夜图都已保存在本地，可自由放大或点顶栏「🔄 重绘」。' : '日图已保存在本地；可继续生成夜图或重绘。') +
+      '</div>';
+    var pf = document.getElementById('custom-prefill');
+    if (pf) pf.addEventListener('click', function () {
+      var a = getFirstPlaceAction(place);
+      fillSimInput(a.text, a.label);
+    });
+    var hn = document.getElementById('pano-hint-gen-night');
+    if (hn) hn.addEventListener('click', generateCustomNight);
+  }
+
+  async function startSlotDayGeneration(place) {
+    if (panoBusy) return;
+    if (!IMG_GEN) { setSlotStatus('生图桥接没有加载成功，请刷新地图后再试。', 'error'); return; }
+    var promptEl = document.getElementById('slot-prompt');
+    var prompt = promptEl ? promptEl.value.trim() : String(state.slotPrompts[place.id] || '').trim();
+    if (!prompt) { setSlotStatus('请先填写英文 2.5D 提示词，再点生成。', 'error'); if (promptEl) promptEl.focus(); return; }
+    state.slotPrompts[place.id] = prompt;
+    var token = ++state.slotOpenToken;
+    setPanoActionBusy(true);
+    setSlotStatus('正在连接生图通道，准备绘制「' + place.name + '」…', '');
+    try {
+      var cfg = IMG_GEN.getConfig();
+      var dataUrl = await IMG_GEN.generate({
+        prompt: prompt,
+        onProgress: function (msg) {
+          if (token === state.slotOpenToken) setSlotStatus(String(msg || '正在生成 2.5D 日图…'), '');
+        }
+      });
+      if (!dataUrl || typeof dataUrl !== 'string') throw new Error('生图通道没有返回有效图片');
+      var saved = await IMG_GEN.saveCachedScene(place.id, {
+        dayImage: dataUrl,
+        nightImage: '',
+        dayPrompt: prompt,
+        nightPrompt: '',
+        provider: cfg.provider,
+        model: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8'
+      });
+      setPanoActionBusy(false);
+      if (token === state.slotOpenToken && state.panoOpen && state.panoScopeId === place.id) {
+        open25dCustomScene(place, saved || { placeId: place.id, dayImage: dataUrl, dayPrompt: prompt });
+      }
+    } catch (err) {
+      setPanoActionBusy(false);
+      if (token === state.slotOpenToken) setSlotStatus('生成没有成功：' + ((err && err.message) || err), 'error');
+    }
+  }
+
+  async function generateCustomNight() {
+    if (panoBusy) return;
+    var place = state.panoPlace, rec = state.panoCustom;
+    if (!place || !rec || !rec.dayImage) return;
+    if (!IMG_GEN) { setCustomStatus('生图桥接没有加载成功，请刷新地图后再试。', 'error'); return; }
+    var prompt = rec.nightPrompt || getDefaultPrompt(place, 'night');
+    setPanoActionBusy(true);
+    setCustomStatus('正在用日图作参考，生成像素锁位夜图…', '');
+    try {
+      var cfg = IMG_GEN.getConfig();
+      var dataUrl = await IMG_GEN.generate({
+        prompt: prompt,
+        refImage: rec.dayImage,
+        mode: 'night',
+        onProgress: function (msg) { if (state.panoMode === 'CUSTOM') setCustomStatus(String(msg || '正在生成夜图…'), ''); }
+      });
+      if (!dataUrl || typeof dataUrl !== 'string') throw new Error('生图通道没有返回有效图片');
+      var saved = await IMG_GEN.saveCachedScene(place.id, {
+        nightImage: dataUrl,
+        nightPrompt: prompt,
+        provider: cfg.provider,
+        model: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8'
+      });
+      setPanoActionBusy(false);
+      if (state.panoOpen && state.panoScopeId === place.id) {
+        state.hour = 21.5;
+        panoSlider.value = '21.5';
+        open25dCustomScene(place, saved || Object.assign({}, rec, { nightImage: dataUrl, nightPrompt: prompt }));
+        setCustomStatus('真夜图已生成并保存；可拖动昼夜滑块，或点「拉帘」左右对比。', 'ok');
+      }
+    } catch (err) {
+      setPanoActionBusy(false);
+      setCustomStatus('夜图生成没有成功：' + ((err && err.message) || err), 'error');
+    }
+  }
+
+  async function regenerateCustomDay() {
+    if (panoBusy) return;
+    var place = state.panoPlace, rec = state.panoCustom;
+    if (!place || !rec) return;
+    if (!IMG_GEN) { setCustomStatus('生图桥接没有加载成功，请刷新地图后再试。', 'error'); return; }
+    var prompt = rec.dayPrompt || state.slotPrompts[place.id] || getDefaultPrompt(place, 'day');
+    setPanoActionBusy(true);
+    setCustomStatus('正在按提示词重绘日图…', '');
+    try {
+      var cfg = IMG_GEN.getConfig();
+      var dataUrl = await IMG_GEN.generate({
+        prompt: prompt,
+        onProgress: function (msg) { if (state.panoMode === 'CUSTOM') setCustomStatus(String(msg || '正在重绘日图…'), ''); }
+      });
+      if (!dataUrl || typeof dataUrl !== 'string') throw new Error('生图通道没有返回有效图片');
+      var saved = await IMG_GEN.saveCachedScene(place.id, {
+        dayImage: dataUrl,
+        nightImage: '',
+        dayPrompt: prompt,
+        nightPrompt: '',
+        provider: cfg.provider,
+        model: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8'
+      });
+      setPanoActionBusy(false);
+      if (state.panoOpen && state.panoScopeId === place.id) {
+        open25dCustomScene(place, saved || Object.assign({}, rec, { dayImage: dataUrl, nightImage: '', dayPrompt: prompt }));
+        setCustomStatus('日图已重绘并保存。旧夜图已清空，请按新日图重新生成夜图。', 'ok');
+      }
+    } catch (err) {
+      setPanoActionBusy(false);
+      setCustomStatus('重绘没有成功：' + ((err && err.message) || err), 'error');
+    }
+  }
+
+  async function deleteCustomScene() {
+    if (panoBusy) return;
+    var place = state.panoPlace;
+    if (!place) return;
+    setPanoActionBusy(true);
+    try {
+      if (IMG_GEN && typeof IMG_GEN.clearCachedScene === 'function') await IMG_GEN.clearCachedScene(place.id);
+      setPanoActionBusy(false);
+      if (state.panoOpen && state.panoScopeId === place.id) open25dPendingSlot(place, { skipCache: true });
+    } catch (err) {
+      setPanoActionBusy(false);
+      setCustomStatus('删除自绘图没有成功：' + ((err && err.message) || err), 'error');
+    }
+  }
+
+  // ==================== 2.5D 60fps GPU 平移 / 滚轮 / 真双指捏合 / 双击 ====================
+  function clampPanoScale(v) {
+    return Math.max(state.panoCam.minScale, Math.min(state.panoCam.maxScale, v));
+  }
+
+  function beginPanoGesture() {
+    state.panoCommitted = false;
+    panoStage.dataset.panoCommitted = '0';
+    syncPanoImageFilters();
+  }
+
+  function zoomPanoAt(clientX, clientY, nextScale) {
     var r = panoStage.getBoundingClientRect();
-    var px = e.clientX - r.left, py = e.clientY - r.top;
+    var px = clientX - r.left, py = clientY - r.top;
     var oldS = state.panoCam.scale;
-    var nextS = Math.max(state.panoCam.minScale, Math.min(state.panoCam.maxScale, oldS * (e.deltaY < 0 ? 1.15 : 0.87)));
+    var nextS = clampPanoScale(nextScale);
+    if (Math.abs(nextS - oldS) < 0.0001) return;
+    beginPanoGesture();
     var ratio = nextS / oldS;
     state.panoCam.x = px - (px - state.panoCam.x) * ratio;
     state.panoCam.y = py - (py - state.panoCam.y) * ratio;
     state.panoCam.scale = nextS;
     applyPanoCam();
+    schedulePanoCommit(130);
+  }
+
+  function readPinchPoints() {
+    var pts = Array.from(panoPointers.values());
+    if (pts.length < 2) return null;
+    var a = pts[0], b = pts[1];
+    return {
+      dist: Math.hypot(b.x - a.x, b.y - a.y),
+      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    };
+  }
+
+  function startPinch() {
+    var cur = readPinchPoints();
+    if (!cur || cur.dist < 1) return;
+    pDrag.on = false;
+    pDrag.moved = true;
+    pPinch.active = true;
+    pPinch.startDist = cur.dist;
+    pPinch.startMid = { x: cur.mid.x, y: cur.mid.y };
+    pPinch.startScale = state.panoCam.scale;
+    pPinch.startX = state.panoCam.x;
+    pPinch.startY = state.panoCam.y;
+    panoStage.classList.remove('is-dragging');
+    beginPanoGesture();
+  }
+
+  function handlePanoTap(x, y) {
+    var now = performance.now();
+    if (now - panoLastTap.t < 340 && Math.hypot(x - panoLastTap.x, y - panoLastTap.y) < 28) {
+      panoLastTap.t = 0;
+      if (state.panoCam.scale < 1.3) zoomPanoAt(x, y, Math.max(1.6, state.panoCam.scale * 2));
+      else resetPanoCam();
+    } else {
+      panoLastTap.t = now;
+      panoLastTap.x = x;
+      panoLastTap.y = y;
+    }
+  }
+
+  panoStage.addEventListener('pointerdown', function (e) {
+    if (!state.panoOpen || state.panoMode === 'SLOT') return;
+    if (e.target.closest('.pano-pin')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    panoPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { panoStage.setPointerCapture(e.pointerId); } catch (_eCap) {}
+    if (panoPointers.size === 1) {
+      pDrag.on = true;
+      pDrag.sx = e.clientX; pDrag.sy = e.clientY;
+      pDrag.cx = state.panoCam.x; pDrag.cy = state.panoCam.y;
+      pDrag.startTime = performance.now();
+      pDrag.moved = false;
+      panoStage.classList.add('is-dragging');
+      beginPanoGesture();
+    } else if (panoPointers.size === 2) {
+      startPinch();
+    }
+    if (e.cancelable) e.preventDefault();
+  });
+
+  panoStage.addEventListener('pointermove', function (e) {
+    if (!state.panoOpen || state.panoMode === 'SLOT') return;
+    var p = panoPointers.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (panoPointers.size >= 2 && pPinch.active) {
+      var cur = readPinchPoints();
+      if (!cur || pPinch.startDist < 1) return;
+      var r = panoStage.getBoundingClientRect();
+      var nextS = clampPanoScale(pPinch.startScale * (cur.dist / pPinch.startDist));
+      var ratio = nextS / pPinch.startScale;
+      var curMidX = cur.mid.x - r.left, curMidY = cur.mid.y - r.top;
+      var startMidX = pPinch.startMid.x - r.left, startMidY = pPinch.startMid.y - r.top;
+      state.panoCam.scale = nextS;
+      state.panoCam.x = curMidX - (startMidX - pPinch.startX) * ratio;
+      state.panoCam.y = curMidY - (startMidY - pPinch.startY) * ratio;
+      applyPanoCam();
+      schedulePanoCommit(130);
+      return;
+    }
+    if (!pDrag.on || panoPointers.size !== 1) return;
+    var dx = e.clientX - pDrag.sx, dy = e.clientY - pDrag.sy;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) pDrag.moved = true;
+    state.panoCam.x = pDrag.cx + dx;
+    state.panoCam.y = pDrag.cy + dy;
+    applyPanoCam();
+    schedulePanoCommit(130);
+  });
+
+  function finishPanoPointer(e, cancelled) {
+    if (!panoPointers.has(e.pointerId)) return;
+    var wasSingle = panoPointers.size === 1;
+    panoPointers.delete(e.pointerId);
+    try { panoStage.releasePointerCapture(e.pointerId); } catch (_eRel) {}
+    if (panoPointers.size === 1) {
+      var rem = panoPointers.values().next().value;
+      pPinch.active = false;
+      pDrag.on = true;
+      pDrag.sx = rem.x; pDrag.sy = rem.y;
+      pDrag.cx = state.panoCam.x; pDrag.cy = state.panoCam.y;
+      pDrag.startTime = performance.now();
+      pDrag.moved = true;
+      return;
+    }
+    if (panoPointers.size === 0) {
+      var wasTap = !cancelled && wasSingle && !pDrag.moved && pDrag.startTime && (performance.now() - pDrag.startTime < 320);
+      pDrag.on = false;
+      pPinch.active = false;
+      panoStage.classList.remove('is-dragging');
+      schedulePanoCommit(130);
+      if (wasTap && e.pointerType !== 'mouse') handlePanoTap(e.clientX, e.clientY);
+    }
+  }
+  panoStage.addEventListener('pointerup', function (e) { finishPanoPointer(e, false); });
+  panoStage.addEventListener('pointercancel', function (e) { finishPanoPointer(e, true); });
+
+  panoStage.addEventListener('dblclick', function (e) {
+    if (!state.panoOpen || state.panoMode === 'SLOT' || e.target.closest('.pano-pin')) return;
+    if (state.panoCam.scale < 1.3) zoomPanoAt(e.clientX, e.clientY, Math.max(1.6, state.panoCam.scale * 2));
+    else resetPanoCam();
+  });
+
+  panoStage.addEventListener('wheel', function (e) {
+    if (!state.panoOpen || state.panoMode === 'SLOT' || e.target.closest('.pano-slot-layer')) return;
+    e.preventDefault();
+    zoomPanoAt(e.clientX, e.clientY, state.panoCam.scale * (e.deltaY < 0 ? 1.16 : 0.86));
   }, { passive: false });
 
   // ==================== 城市菜单 / 搜索 / 收藏悬浮弹层 ====================
@@ -2079,6 +3154,255 @@ function bootApp() {
     }
   }
 
+  // ==================== 移动端设置浮层 / 独立生图配置弹窗 ====================
+  function closeMobileLayers() {
+    var panel = document.querySelector('.hud-tr');
+    var btn = document.getElementById('btn-mob-layers');
+    if (panel) panel.classList.remove('is-mobile-open');
+    if (btn) {
+      btn.classList.remove('is-active');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+  function toggleMobileLayers() {
+    var panel = document.querySelector('.hud-tr');
+    var btn = document.getElementById('btn-mob-layers');
+    if (!panel || !btn) return;
+    var open = !panel.classList.contains('is-mobile-open');
+    panel.classList.toggle('is-mobile-open', open);
+    btn.classList.toggle('is-active', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  var imggenModal = document.getElementById('imggen-modal');
+  var imggenStatus = document.getElementById('imggen-test-msg');
+  var imggenEffective = document.getElementById('imggen-effective-channel');
+  var zhjHealthCard = document.getElementById('zhj-health-card');
+  var zhjProbeToken = 0;
+  var imggenDraftProvider = 'banana';
+  var IMGGEN_FALLBACK = {
+    provider: 'banana',
+    banana: { protocol: 'openai_chat', baseUrl: '', apiKey: '', model: 'gemini-3-pro-image-preview', aspectRatio: '16:9', imageSize: '2K', useStProxy: false, timeoutSec: 120 },
+    zhihuiji: { width: 1344, height: 768, timeoutSec: 120, extraTags: '' }
+  };
+
+  function readImgGenConfig() {
+    return IMG_GEN ? IMG_GEN.getConfig() : JSON.parse(JSON.stringify(IMGGEN_FALLBACK));
+  }
+
+  function setImgGenStatus(text, kind) {
+    if (!imggenStatus) return;
+    imggenStatus.textContent = String(text || '');
+    imggenStatus.className = 'imggen-status' + (kind ? ' is-' + kind : '');
+  }
+
+  function updateImgGenEffective(cfg) {
+    if (!imggenEffective) return;
+    cfg = cfg || readImgGenConfig();
+    imggenEffective.textContent = '当前生效：' + getProviderLabel(cfg);
+    imggenEffective.title = imggenEffective.textContent;
+  }
+
+  function selectImgGenTab(provider, persistProvider) {
+    provider = provider === 'zhihuiji' ? 'zhihuiji' : 'banana';
+    imggenDraftProvider = provider;
+    document.querySelectorAll('[data-imggen-tab]').forEach(function (b) {
+      var active = b.getAttribute('data-imggen-tab') === provider;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-imggen-pane]').forEach(function (p) {
+      p.classList.toggle('is-active', p.getAttribute('data-imggen-pane') === provider);
+    });
+    if (persistProvider && IMG_GEN) {
+      try {
+        var saved = IMG_GEN.setConfig({ provider: provider });
+        updateImgGenEffective(saved);
+      } catch (_ePersist) {
+        updateImgGenEffective(Object.assign({}, readImgGenConfig(), { provider: provider }));
+      }
+    } else {
+      var shown = readImgGenConfig();
+      shown.provider = provider;
+      updateImgGenEffective(shown);
+    }
+    refreshSlotChannelPill();
+  }
+
+  function fillImgGenForm(cfg) {
+    cfg = cfg || readImgGenConfig();
+    var b = cfg.banana || IMGGEN_FALLBACK.banana;
+    var z = cfg.zhihuiji || IMGGEN_FALLBACK.zhihuiji;
+    document.getElementById('cfg-banana-protocol').value = b.protocol || 'openai_chat';
+    document.getElementById('cfg-banana-base-url').value = b.baseUrl || '';
+    var keyEl = document.getElementById('cfg-banana-api-key');
+    keyEl.value = b.apiKey || '';
+    keyEl.type = 'password';
+    document.getElementById('btn-toggle-banana-key').textContent = '显示';
+    document.getElementById('cfg-banana-model').value = b.model || '';
+    document.getElementById('cfg-banana-aspect').value = b.aspectRatio || '16:9';
+    document.getElementById('cfg-banana-size').value = b.imageSize || '2K';
+    document.getElementById('cfg-banana-timeout').value = b.timeoutSec || 120;
+    document.getElementById('cfg-banana-st-proxy').checked = Boolean(b.useStProxy);
+    document.querySelectorAll('[data-model-chip]').forEach(function (chip) {
+      chip.classList.toggle('active', chip.getAttribute('data-model-chip') === b.model);
+    });
+    var zRes = String(z.width || 1344) + 'x' + String(z.height || 768);
+    var resEl = document.getElementById('cfg-zhj-res');
+    resEl.value = zRes;
+    if (resEl.value !== zRes) resEl.value = '1344x768';
+    document.getElementById('cfg-zhj-timeout').value = z.timeoutSec || 120;
+    document.getElementById('cfg-zhj-extra').value = z.extraTags || '';
+    selectImgGenTab(cfg.provider === 'zhihuiji' ? 'zhihuiji' : 'banana', false);
+  }
+
+  function collectImgGenDraft() {
+    var resParts = String(document.getElementById('cfg-zhj-res').value || '1344x768').split('x');
+    var bt = Number(document.getElementById('cfg-banana-timeout').value);
+    var zt = Number(document.getElementById('cfg-zhj-timeout').value);
+    return {
+      provider: imggenDraftProvider,
+      banana: {
+        protocol: document.getElementById('cfg-banana-protocol').value,
+        baseUrl: document.getElementById('cfg-banana-base-url').value.trim(),
+        apiKey: document.getElementById('cfg-banana-api-key').value.trim(),
+        model: document.getElementById('cfg-banana-model').value.trim(),
+        aspectRatio: document.getElementById('cfg-banana-aspect').value,
+        imageSize: document.getElementById('cfg-banana-size').value,
+        useStProxy: document.getElementById('cfg-banana-st-proxy').checked,
+        timeoutSec: isFinite(bt) ? bt : 120
+      },
+      zhihuiji: {
+        width: Number(resParts[0]) || 1344,
+        height: Number(resParts[1]) || 768,
+        timeoutSec: isFinite(zt) ? zt : 120,
+        extraTags: document.getElementById('cfg-zhj-extra').value.trim()
+      }
+    };
+  }
+
+  function renderZhihuijiProbe(probe) {
+    if (!zhjHealthCard) return;
+    probe = probe || {};
+    var ready = Boolean(probe.available && probe.enabled && !probe.issue);
+    zhjHealthCard.dataset.state = ready ? 'ready' : 'error';
+    document.getElementById('zhj-health-present').textContent = probe.present ? '已安装' : (probe.available ? '已检测到事件总线' : '未检测到');
+    document.getElementById('zhj-health-enabled').textContent = probe.enabled ? '已开启' : (probe.present ? '未开启' : '—');
+    document.getElementById('zhj-health-mode').textContent = probe.mode || (probe.available ? '默认' : '未配置');
+    document.getElementById('zhj-health-host').textContent = probe.inHost ? '已连接' : '未连接（独立预览）';
+    document.getElementById('zhj-health-msg').textContent = ready
+      ? ('就绪：当前后端 ' + (probe.mode || '默认') + (probe.busTag ? ' · 事件总线 ' + probe.busTag : ''))
+      : ('未就绪：' + (probe.issue || '请检查 st-chatu8 插件是否安装、开启并配置生图模式'));
+  }
+
+  async function probeZhihuijiLive() {
+    if (!zhjHealthCard) return;
+    var token = ++zhjProbeToken;
+    zhjHealthCard.dataset.state = 'checking';
+    ['zhj-health-present', 'zhj-health-enabled', 'zhj-health-mode', 'zhj-health-host'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = '检查中…';
+    });
+    var msgEl = document.getElementById('zhj-health-msg');
+    if (msgEl) msgEl.textContent = '正在向酒馆宿主查询 st-chatu8 状态…';
+    if (!IMG_GEN) {
+      renderZhihuijiProbe({ available: false, present: false, enabled: false, mode: '', inHost: false, issue: '生图桥接没有加载成功' });
+      return;
+    }
+    try {
+      var probe = await IMG_GEN.probeZhihuiji();
+      if (token !== zhjProbeToken) return;
+      renderZhihuijiProbe(probe);
+    } catch (err) {
+      if (token !== zhjProbeToken) return;
+      renderZhihuijiProbe({ available: false, present: false, enabled: false, mode: '', inHost: false, issue: String((err && err.message) || err) });
+    }
+  }
+
+  function openImgGenModal(provider) {
+    fillImgGenForm(readImgGenConfig());
+    if (provider === 'banana' || provider === 'zhihuiji') selectImgGenTab(provider, true);
+    closeMobileLayers();
+    setImgGenStatus('', '');
+    imggenModal.classList.add('is-open');
+    imggenModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('has-imggen-open');
+    probeZhihuijiLive();
+  }
+
+  function closeImgGenModal() {
+    imggenModal.classList.remove('is-open');
+    imggenModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('has-imggen-open');
+    refreshSlotChannelPill();
+  }
+
+  function saveImgGenConfig() {
+    if (!IMG_GEN) {
+      setImgGenStatus('生图桥接没有加载成功，暂时无法保存配置。', 'error');
+      return null;
+    }
+    try {
+      var saved = IMG_GEN.setConfig(collectImgGenDraft());
+      updateImgGenEffective(saved);
+      refreshSlotChannelPill();
+      document.getElementById('cfg-banana-timeout').value = saved.banana.timeoutSec;
+      document.getElementById('cfg-zhj-timeout').value = saved.zhihuiji.timeoutSec;
+      setImgGenStatus('✅ 配置已保存，当前生效：' + getProviderLabel(saved) + '。', 'ok');
+      return saved;
+    } catch (err) {
+      setImgGenStatus('保存没有成功：' + ((err && err.message) || err), 'error');
+      return null;
+    }
+  }
+
+  async function testImgGenConnection() {
+    if (!IMG_GEN) {
+      setImgGenStatus('生图桥接没有加载成功，暂时无法测试。', 'error');
+      return;
+    }
+    var btn = document.getElementById('btn-imggen-test');
+    if (btn) btn.disabled = true;
+    setImgGenStatus('⏳ 正在测试连通，请稍候…', '');
+    try {
+      var result = await IMG_GEN.testConnection(collectImgGenDraft());
+      setImgGenStatus((result && result.msg) || '测试完成', result && result.ok ? 'ok' : 'error');
+    } catch (err) {
+      setImgGenStatus('测试没有成功：' + ((err && err.message) || err), 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-imggen-cfg').addEventListener('click', function () { openImgGenModal(); });
+  document.getElementById('btn-mob-imggen').addEventListener('click', function () { openImgGenModal(); });
+  document.getElementById('btn-pano-cfg').addEventListener('click', function () { openImgGenModal(); });
+  document.getElementById('btn-mob-layers').addEventListener('click', toggleMobileLayers);
+  document.querySelectorAll('[data-imggen-tab]').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      selectImgGenTab(tab.getAttribute('data-imggen-tab'), true);
+      probeZhihuijiLive();
+    });
+  });
+  document.getElementById('btn-toggle-banana-key').addEventListener('click', function () {
+    var keyEl = document.getElementById('cfg-banana-api-key');
+    var show = keyEl.type === 'password';
+    keyEl.type = show ? 'text' : 'password';
+    this.textContent = show ? '隐藏' : '显示';
+  });
+  document.querySelectorAll('[data-model-chip]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var model = chip.getAttribute('data-model-chip');
+      document.getElementById('cfg-banana-model').value = model;
+      document.querySelectorAll('[data-model-chip]').forEach(function (c) { c.classList.toggle('active', c === chip); });
+    });
+  });
+  document.getElementById('btn-zhj-refresh').addEventListener('click', probeZhihuijiLive);
+  document.getElementById('btn-imggen-test').addEventListener('click', testImgGenConnection);
+  document.getElementById('btn-imggen-save').addEventListener('click', saveImgGenConfig);
+  document.getElementById('btn-imggen-close').addEventListener('click', closeImgGenModal);
+  imggenModal.addEventListener('click', function (e) { if (e.target === imggenModal) closeImgGenModal(); });
+
   // ==================== 事件绑定 ====================
   document.getElementById('btn-city-menu').addEventListener('click', function () {
     if (state.popoverMode === 'city') closePopover(); else openPopover('city');
@@ -2146,10 +3470,20 @@ function bootApp() {
     state.selectedPlace = null;
     if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
     previewCard.classList.add('is-hidden');
+    syncPreviewAvoidance();
     refreshMarkers();
   });
 
   document.getElementById('btn-close-pano').addEventListener('click', close25dPanorama);
+  btnPanoSharp.addEventListener('click', function () {
+    state.panoSharp = !state.panoSharp;
+    btnPanoSharp.classList.toggle('active', state.panoSharp);
+    btnPanoSharp.setAttribute('aria-pressed', state.panoSharp ? 'true' : 'false');
+    syncPanoImageFilters();
+  });
+  btnPanoGenNight.addEventListener('click', generateCustomNight);
+  btnPanoRegen.addEventListener('click', regenerateCustomDay);
+  btnPanoDelCustom.addEventListener('click', deleteCustomScene);
   panoSlider.addEventListener('input', function () {
     if (state.panoSplit) state.panoSplitPct = Number(panoSlider.value);
     else state.hour = Number(panoSlider.value);
@@ -2170,6 +3504,30 @@ function bootApp() {
     applyPanoLighting();
   });
   document.getElementById('btn-clear-sim').addEventListener('click', function () { simInput.value = ''; simInput.focus(); });
+
+  var viewportResizeTimer = 0;
+  function onViewportResize() {
+    var nextMobile = mobileMedia.matches;
+    if (nextMobile !== isMobileUi) {
+      isMobileUi = nextMobile;
+      document.body.classList.toggle('is-mobile-ui', isMobileUi);
+      if (!isMobileUi) closeMobileLayers();
+    }
+    syncPreviewAvoidance();
+    clearTimeout(viewportResizeTimer);
+    viewportResizeTimer = setTimeout(function () {
+      map.resize();
+      if (state.panoOpen) resetPanoCam();
+    }, 160);
+  }
+  window.addEventListener('resize', onViewportResize);
+  if (mobileMedia.addEventListener) mobileMedia.addEventListener('change', onViewportResize);
+  else if (mobileMedia.addListener) mobileMedia.addListener(onViewportResize);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(function () {
+      if (document.body.classList.contains('has-preview-open')) syncPreviewAvoidance();
+    }).observe(previewCard);
+  }
 
   // 自动化校验与截图控制接口
   window.__SHN_GLOBE_API__ = {
@@ -2209,6 +3567,7 @@ function bootApp() {
       } else if (opts.clearSelect) {
         state.selectedPlace = null;
         previewCard.classList.add('is-hidden');
+        syncPreviewAvoidance();
       }
       if (opts.openPano) {
         open25dPanorama(opts.openPano.mode, opts.openPano.scopeId, opts.openPano.poiId);
@@ -2222,7 +3581,41 @@ function bootApp() {
         var sp = PLACES.find(function (p) { return p.id === opts.openSlotPlaceId; });
         if (sp) open25dPendingSlot(sp);
       }
+      if (opts.openSlotPlace && typeof opts.openSlotPlace === 'object') {
+        open25dPendingSlot(opts.openSlotPlace);
+      }
       refreshMarkers();
+    },
+    getMapAudit: function () {
+      var style = map.getStyle() || {};
+      var sat = style.sources && style.sources.earth_sat;
+      var icon = null;
+      try { icon = map.getImage('poi-landmark'); } catch (_eIcon) {}
+      return {
+        satProvider: state.satProvider,
+        useAmapRoads: state.useAmapRoads,
+        earthSatMaxzoom: sat ? sat.maxzoom : null,
+        mapMaxZoom: map.getMaxZoom(),
+        mapPixelRatio: typeof map.getPixelRatio === 'function' ? map.getPixelRatio() : null,
+        rasterContrast: map.getPaintProperty('earth-satellite', 'raster-contrast'),
+        buildingOutline: Boolean(map.getLayer('building-footprint-outline')),
+        buildingFillOpacity: map.getPaintProperty('building-footprint', 'fill-opacity'),
+        labelHaloBlur: {
+          roadMajor: map.getPaintProperty('label-road-major', 'text-halo-blur'),
+          roadMinor: map.getPaintProperty('label-road-minor', 'text-halo-blur'),
+          poiGeneral: map.getPaintProperty('poi-general', 'text-halo-blur'),
+          poiDetail: map.getPaintProperty('poi-detail', 'text-halo-blur'),
+          placeSuburb: map.getPaintProperty('place-suburb', 'text-halo-blur')
+        },
+        labelSizes: {
+          roadMajor: map.getLayoutProperty('label-road-major', 'text-size'),
+          roadMinor: map.getLayoutProperty('label-road-minor', 'text-size'),
+          poiGeneral: map.getLayoutProperty('poi-general', 'text-size'),
+          poiDetail: map.getLayoutProperty('poi-detail', 'text-size'),
+          placeSuburb: map.getLayoutProperty('place-suburb', 'text-size')
+        },
+        poiIcon: icon ? { width: icon.data && icon.data.width, height: icon.data && icon.data.height, pixelRatio: icon.pixelRatio } : null
+      };
     },
     getState: function () {
       return {
@@ -2239,6 +3632,16 @@ function bootApp() {
         liveAllAssetsCount: state.liveAllAssetsCount,
         liveAllNpcsCount: state.liveAllNpcsCount,
         useAmapRoads: state.useAmapRoads,
+        satProvider: state.satProvider,
+        isMobileUi: isMobileUi,
+        panoSharp: state.panoSharp,
+        panoCommitted: state.panoCommitted,
+        panoLayoutScale: Number(state.panoLayoutScale.toFixed(4)),
+        panoScale: Number(state.panoCam.scale.toFixed(4)),
+        panoCustomHasDay: Boolean(state.panoCustom && state.panoCustom.dayImage),
+        panoCustomHasNight: Boolean(state.panoCustom && state.panoCustom.nightImage),
+        panoCustomProvider: state.panoCustom ? (state.panoCustom.provider || '') : '',
+        imggenOpen: imggenModal.classList.contains('is-open'),
         hasDistrictLayer: Boolean(map.getLayer('shn-districts-line')),
         has3dLayer: Boolean(map.getLayer('building-3d')),
         styleLoaded: map.isStyleLoaded()
