@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.4 独立全屏云端脚本（多端自适应UI + 独立Banana/智绘姬生图桥接 + 放大清晰度优化）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.4）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.5 独立全屏云端脚本（多端自适应UI + Banana拉取模型 + 文本模型联网编词生图流水线 + 放大清晰度优化）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.5）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.4/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.4/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.5/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.5/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.4';
+  var VERSION = 'v1.0.5';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
@@ -799,7 +799,7 @@
     });
   }
 
-  async function runBananaStProxyHost(payload) {
+  function getStRequestHeaders() {
     var st = hostWin.SillyTavern || window.SillyTavern;
     var ctx = st && typeof st.getContext === 'function' ? st.getContext() : null;
     var headers = { 'Content-Type': 'application/json' };
@@ -808,23 +808,169 @@
         headers = Object.assign({}, ctx.getRequestHeaders(), { 'Content-Type': 'application/json' });
       }
     } catch (_eH) {}
-    var body = {
-      chat_completion_source: 'custom',
-      custom_url: String(payload.baseUrl || '').replace(/\/+$/, ''),
-      custom_include_headers: 'Authorization: "Bearer ' + String(payload.apiKey || '') + '"',
-      model: String(payload.model || 'gemini-3-pro-image-preview'),
-      messages: Array.isArray(payload.messages) ? payload.messages : [],
-      size: String(payload.size || '2048x1152'),
-      stream: false
-    };
-    var resp = await hostWin.fetch('/api/backends/chat-completions/generate', {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify(body)
-    });
-    var text = await resp.text();
-    if (!resp.ok) throw new Error('酒馆后端代理 HTTP ' + resp.status + '：' + text.slice(0, 180));
-    return text;
+    return headers;
+  }
+
+  function formatSafeAuthHeaderYaml(apiKey) {
+    var clean = String(apiKey || '').replace(/["\\\r\n]/g, '').trim();
+    return clean ? ('Authorization: "Bearer ' + clean + '"') : '';
+  }
+
+  function buildProxyOpenAiBaseCandidates(rawUrl) {
+    var b = String(rawUrl || '').trim().replace(/\/+$/, '')
+      .replace(/\/chat\/completions$/i, '')
+      .replace(/\/images\/generations$/i, '')
+      .replace(/\/models$/i, '')
+      .replace(/\/+$/, '');
+    if (!b) return [];
+    if (/\/v\d+(?:alpha|beta)?$/i.test(b)) return [b];
+    return [b + '/v1', b];
+  }
+
+  function normalizeProxyGeminiBase(rawUrl) {
+    return String(rawUrl || '').trim().replace(/\/+$/, '')
+      .replace(/\/models\/[^/?#]+:(?:generateContent|streamGenerateContent).*$/i, '')
+      .replace(/\/models(?:\?.*)?$/i, '')
+      .replace(/\/v1(?:alpha|beta)?$/i, '')
+      .replace(/\/+$/, '');
+  }
+
+  async function runFetchModelsStProxyHost(payload) {
+    var headers = getStRequestHeaders();
+    var protocol = String(payload.protocol || 'openai_chat');
+    if (protocol === 'gemini_native') {
+      var gBody = {
+        chat_completion_source: 'makersuite',
+        reverse_proxy: normalizeProxyGeminiBase(payload.baseUrl),
+        proxy_password: String(payload.apiKey || '').trim()
+      };
+      var gResp = await hostWin.fetch('/api/backends/chat-completions/status', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(gBody)
+      });
+      var gText = await gResp.text();
+      if (!gResp.ok) throw new Error('酒馆后端代理拉取 Gemini 模型失败 HTTP ' + gResp.status + '：' + gText.slice(0, 160));
+      return gText;
+    }
+
+    var bases = buildProxyOpenAiBaseCandidates(payload.baseUrl);
+    if (!bases.length) throw new Error('请先填写接口 Base URL');
+    var lastErr = null;
+    for (var i = 0; i < bases.length; i++) {
+      var body = {
+        chat_completion_source: 'custom',
+        custom_url: bases[i],
+        custom_include_headers: formatSafeAuthHeaderYaml(payload.apiKey)
+      };
+      var resp = await hostWin.fetch('/api/backends/chat-completions/status', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(body)
+      });
+      var text = await resp.text();
+      if (resp.ok) return text;
+      lastErr = new Error('酒馆后端代理拉取模型失败 HTTP ' + resp.status + '：' + text.slice(0, 160));
+      if (resp.status === 401 || resp.status === 403) break;
+    }
+    throw lastErr || new Error('酒馆后端代理拉取模型失败');
+  }
+
+  async function runTextLlmStProxyHost(payload) {
+    var headers = getStRequestHeaders();
+    var protocol = String(payload.protocol || 'openai_chat');
+    var messages = Array.isArray(payload.messages) ? payload.messages : [];
+    var model = String(payload.model || '').trim();
+    if (!model) throw new Error('文本模型名称不能为空');
+
+    if (protocol === 'gemini_native') {
+      var gBody = {
+        chat_completion_source: 'makersuite',
+        reverse_proxy: normalizeProxyGeminiBase(payload.baseUrl),
+        proxy_password: String(payload.apiKey || '').trim(),
+        model: model,
+        messages: messages,
+        enable_web_search: Boolean(payload.enableWebSearch),
+        temperature: typeof payload.temperature === 'number' ? payload.temperature : 0.4,
+        max_tokens: Number(payload.maxTokens) || 1024,
+        stream: false
+      };
+      var gResp = await hostWin.fetch('/api/backends/chat-completions/generate', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(gBody)
+      });
+      var gText = await gResp.text();
+      if (!gResp.ok) {
+        var gErr = new Error('酒馆后端代理 (Gemini文本) HTTP ' + gResp.status + '：' + gText.slice(0, 180));
+        gErr.httpStatus = gResp.status;
+        throw gErr;
+      }
+      return gText;
+    }
+
+    var bases = buildProxyOpenAiBaseCandidates(payload.baseUrl);
+    if (!bases.length) throw new Error('请先填写文本模型 Base URL');
+    var nativeSearchRe = /(?::online$|\bsonar\b|perplexity|search|online|\bnet\b)/i;
+    var extraBody = (payload.enableWebSearch && !nativeSearchRe.test(model))
+      ? 'web_search_options:\n  search_context_size: medium'
+      : '';
+    var lastErr = null;
+    for (var i = 0; i < bases.length; i++) {
+      var body = {
+        chat_completion_source: 'custom',
+        custom_url: bases[i],
+        custom_include_headers: formatSafeAuthHeaderYaml(payload.apiKey),
+        custom_include_body: extraBody,
+        model: model,
+        messages: messages,
+        temperature: typeof payload.temperature === 'number' ? payload.temperature : 0.4,
+        max_tokens: Number(payload.maxTokens) || 1024,
+        stream: false
+      };
+      var resp = await hostWin.fetch('/api/backends/chat-completions/generate', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(body)
+      });
+      var text = await resp.text();
+      if (resp.ok) return text;
+      var err = new Error('酒馆后端代理 (文本模型) HTTP ' + resp.status + '：' + text.slice(0, 180));
+      err.httpStatus = resp.status;
+      lastErr = err;
+      if (resp.status === 404 && i + 1 < bases.length) continue;
+      throw err;
+    }
+    throw lastErr || new Error('酒馆后端代理调用文本模型失败');
+  }
+
+  async function runBananaStProxyHost(payload) {
+    var headers = getStRequestHeaders();
+    var bases = buildProxyOpenAiBaseCandidates(payload.baseUrl);
+    if (!bases.length) throw new Error('请先填写 Banana Base URL');
+    var lastErr = null;
+    for (var i = 0; i < bases.length; i++) {
+      var body = {
+        chat_completion_source: 'custom',
+        custom_url: bases[i],
+        custom_include_headers: formatSafeAuthHeaderYaml(payload.apiKey),
+        model: String(payload.model || 'gemini-3-pro-image-preview'),
+        messages: Array.isArray(payload.messages) ? payload.messages : [],
+        size: String(payload.size || '2048x1152'),
+        stream: false
+      };
+      var resp = await hostWin.fetch('/api/backends/chat-completions/generate', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(body)
+      });
+      var text = await resp.text();
+      if (resp.ok) return text;
+      lastErr = new Error('酒馆后端代理 HTTP ' + resp.status + '：' + text.slice(0, 180));
+      if (resp.status === 404 && i + 1 < bases.length) continue;
+      throw lastErr;
+    }
+    throw lastErr || new Error('酒馆后端代理调用失败');
   }
 
   function handleImgGenRpc(ev, data) {
@@ -847,6 +993,10 @@
       runZhihuijiGenerateHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
     } else if (data.action === 'banana_st_proxy') {
       runBananaStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
+    } else if (data.action === 'fetch_models_st_proxy') {
+      runFetchModelsStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
+    } else if (data.action === 'text_llm_st_proxy') {
+      runTextLlmStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
     } else {
       reply(false, '未知生图 RPC 动作：' + data.action);
     }

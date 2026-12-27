@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.4</title>
+<title>万界神豪 · 都市地图 v1.0.5</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -667,6 +667,30 @@
   }
   .slot-channel-btn:hover { background: rgba(230, 194, 120, 0.22); }
   .slot-label { color: #e6c278; font-size: 12.5px; font-weight: 700; }
+  .slot-prompt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .slot-mini-btn {
+    appearance: none; border: 1px solid rgba(230, 194, 120, 0.42); border-radius: 9px;
+    background: rgba(230, 194, 120, 0.10); color: #ffe2a3; font: inherit; font-size: 12px; font-weight: 700;
+    padding: 5px 10px; cursor: pointer; pointer-events: auto; touch-action: manipulation; white-space: nowrap;
+  }
+  .slot-mini-btn:hover { background: rgba(230, 194, 120, 0.22); border-color: #e6c278; }
+  .slot-mini-btn:disabled { opacity: 0.55; cursor: wait; }
+  .slot-research-box {
+    display: flex; flex-direction: column; gap: 6px; padding: 9px 11px;
+    border: 1px solid rgba(134, 239, 172, 0.28); border-radius: 10px;
+    background: rgba(11, 24, 20, 0.56); color: #d1fae5; font-size: 12.5px; line-height: 1.5;
+  }
+  .slot-research-box.is-hidden { display: none; }
+  .slot-research-head { font-weight: 700; color: #86efac; font-size: 12px; }
+  .slot-research-note { color: #e2e8f0; overflow-wrap: anywhere; }
+  .slot-research-sources { display: flex; flex-wrap: wrap; gap: 5px; }
+  .slot-source-tag {
+    display: inline-flex; align-items: center; max-width: 100%; padding: 2px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06); color: #cbd5e1; font-size: 11px;
+    text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .slot-source-tag:hover { border-color: #e6c278; color: #ffe2a3; }
   .slot-prompt {
     width: 100%; max-width: 100%; min-height: 118px; resize: vertical;
     border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
@@ -763,7 +787,17 @@
   .imggen-pane { display: none; flex-direction: column; gap: 12px; }
   .imggen-pane.is-active { display: flex; }
   .cfg-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .cfg-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .cfg-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+  .cfg-badge { font-size: 11px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+  .cfg-note-box {
+    padding: 9px 11px; border: 1px solid var(--border); border-radius: 11px;
+    background: var(--gold-soft); color: var(--text); font-size: 12.5px; line-height: 1.5;
+  }
+  .cfg-sub-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .cfg-model-picker { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+  .cfg-model-picker.is-hidden { display: none; }
+  .cfg-filter-input { font-size: 13px !important; padding: 7px 10px !important; }
   .cfg-input, .cfg-select, .cfg-textarea {
     width: 100%; min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px;
     background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; line-height: 1.35;
@@ -777,8 +811,10 @@
   .cfg-inline-btn {
     appearance: none; flex: 0 0 auto; border: 1px solid var(--border-soft); border-radius: 10px;
     background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700;
-    padding: 0 11px; cursor: pointer; white-space: nowrap; pointer-events: auto; touch-action: manipulation;
+    padding: 6px 11px; cursor: pointer; white-space: nowrap; pointer-events: auto; touch-action: manipulation;
   }
+  .cfg-inline-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .cfg-inline-btn:disabled { opacity: 0.55; cursor: wait; }
   .cfg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .cfg-chip {
     appearance: none; border: 1px solid var(--border-soft); border-radius: 999px;
@@ -895,7 +931,10 @@
     .imggen-modal { align-items: flex-end; padding: 0; }
     .imggen-dialog { width: 100%; max-width: none; max-height: 88dvh; border-radius: 20px 20px 0 0; }
     .imggen-head { padding: 14px 16px 8px; }
+    .imggen-title-row { flex-direction: column; align-items: flex-start; gap: 3px; }
     .imggen-title { font-size: 18px; }
+    .imggen-effective { max-width: 100%; text-align: left; }
+    .imggen-tab { font-size: 12px; padding: 7px 5px; }
     .imggen-body { padding: 12px 16px 16px; }
     .imggen-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
     .imggen-action { padding: 9px 8px; font-size: 13px; }
@@ -1054,17 +1093,18 @@
       </div>
     </div>
 
-    <!-- 独立生图配置弹窗（Banana 独立接口 / 智绘姬 st-chatu8） -->
+    <!-- 独立生图与编词配置弹窗（Banana 独立接口 / 智绘姬 st-chatu8 / 文本模型联网编词） -->
     <div class="imggen-modal" id="imggen-modal" role="dialog" aria-modal="true" aria-labelledby="imggen-modal-title">
       <div class="imggen-dialog">
         <div class="imggen-head">
           <div class="imggen-title-row">
-            <h2 class="imggen-title" id="imggen-modal-title">2.5D 生图配置</h2>
+            <h2 class="imggen-title" id="imggen-modal-title">2.5D 生图与编词配置</h2>
             <span class="imggen-effective" id="imggen-effective-channel">当前生效：读取中…</span>
           </div>
-          <div class="imggen-tabs" role="tablist" aria-label="选择默认生图通道">
-            <button type="button" class="imggen-tab active" id="tab-imggen-banana" data-imggen-tab="banana" role="tab" aria-selected="true">🍌 Banana 独立接口</button>
-            <button type="button" class="imggen-tab" id="tab-imggen-zhihuiji" data-imggen-tab="zhihuiji" role="tab" aria-selected="false">🎨 智绘姬 (st-chatu8)</button>
+          <div class="imggen-tabs" role="tablist" aria-label="选择生图与文本编词配置页签">
+            <button type="button" class="imggen-tab active" id="tab-imggen-banana" data-imggen-tab="banana" role="tab" aria-selected="true">🍌 Banana 生图</button>
+            <button type="button" class="imggen-tab" id="tab-imggen-zhihuiji" data-imggen-tab="zhihuiji" role="tab" aria-selected="false">🎨 智绘姬</button>
+            <button type="button" class="imggen-tab" id="tab-imggen-text" data-imggen-tab="textModel" role="tab" aria-selected="false">🧠 文本模型</button>
           </div>
         </div>
         <div class="imggen-body">
@@ -1095,9 +1135,19 @@
               </div>
             </div>
             <div class="cfg-field">
-              <label class="cfg-label" for="cfg-banana-model">模型名称</label>
-              <input class="cfg-input" id="cfg-banana-model" type="text" autocomplete="off" spellcheck="false" />
-              <div class="cfg-chips" aria-label="常用模型一键填入">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-banana-model">模型名称</label>
+                <span class="cfg-badge" id="banana-models-count"></span>
+              </div>
+              <div class="cfg-key-row">
+                <input class="cfg-input" id="cfg-banana-model" type="text" placeholder="可手动填写，或点右侧拉取模型" autocomplete="off" spellcheck="false" />
+                <button type="button" class="cfg-inline-btn" id="btn-fetch-banana-models">🔄 拉取模型</button>
+              </div>
+              <div class="cfg-model-picker is-hidden" id="banana-model-picker">
+                <input class="cfg-input cfg-filter-input" id="cfg-banana-model-filter" type="text" placeholder="输入关键词筛选已拉取模型（如 banana / image / flux）…" autocomplete="off" spellcheck="false" />
+                <select class="cfg-select" id="cfg-banana-model-select" aria-label="从已拉取的 Banana 模型列表选择"></select>
+              </div>
+              <div class="cfg-chips" aria-label="常用生图模型一键填入">
                 <button type="button" class="cfg-chip" data-model-chip="gemini-3-pro-image-preview">gemini-3-pro-image-preview</button>
                 <button type="button" class="cfg-chip" data-model-chip="gemini-2.5-flash-image">gemini-2.5-flash-image</button>
                 <button type="button" class="cfg-chip" data-model-chip="nano-banana-pro">nano-banana-pro</button>
@@ -1160,6 +1210,79 @@
             <div class="cfg-field">
               <label class="cfg-label" for="cfg-zhj-extra">附加提示词后缀</label>
               <textarea class="cfg-textarea" id="cfg-zhj-extra" spellcheck="false"></textarea>
+            </div>
+          </section>
+          <section class="imggen-pane" id="pane-imggen-text" data-imggen-pane="textModel" role="tabpanel" aria-labelledby="tab-imggen-text">
+            <div class="cfg-note-box">
+              <strong>新出图规则：</strong>生成 2.5D 实景前，先由本页文本模型根据地点与名称联网搜索实景特征并编写英文提示词，再自动把提示词交给生图模型（Banana 或智绘姬）出图。
+            </div>
+            <label class="cfg-check" for="cfg-text-enabled">
+              <input type="checkbox" id="cfg-text-enabled" />
+              <span>出图前自动先由文本模型联网搜索并编写提示词（推荐保持开启）</span>
+            </label>
+            <div class="cfg-sub-bar">
+              <button type="button" class="cfg-inline-btn" id="btn-text-copy-banana">📋 复用 Banana 的地址与 Key</button>
+            </div>
+            <div class="cfg-row">
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-text-protocol">接口协议</label>
+                <select class="cfg-select" id="cfg-text-protocol">
+                  <option value="openai_chat">OpenAI Chat 兼容</option>
+                  <option value="gemini_native">Gemini 原生（支持 Google Search）</option>
+                </select>
+              </div>
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-text-timeout">超时（秒）</label>
+                <input class="cfg-input" id="cfg-text-timeout" type="number" min="15" max="300" step="1" inputmode="numeric" />
+              </div>
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-text-base-url">Base URL（文本模型接口地址）</label>
+              <input class="cfg-input" id="cfg-text-base-url" type="url" placeholder="例如 https://你的中转站/v1 或 https://generativelanguage.googleapis.com" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-text-api-key">API Key</label>
+              <div class="cfg-key-row">
+                <input class="cfg-input" id="cfg-text-api-key" type="password" placeholder="只保存在当前浏览器本地" autocomplete="new-password" spellcheck="false" />
+                <button type="button" class="cfg-inline-btn" id="btn-toggle-text-key" aria-label="显示或隐藏文本模型 API Key">显示</button>
+              </div>
+            </div>
+            <div class="cfg-field">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-text-model">文本模型名称</label>
+                <span class="cfg-badge" id="text-models-count"></span>
+              </div>
+              <div class="cfg-key-row">
+                <input class="cfg-input" id="cfg-text-model" type="text" placeholder="请拉取或填写文本模型（如 gemini-2.5-flash）" autocomplete="off" spellcheck="false" />
+                <button type="button" class="cfg-inline-btn" id="btn-fetch-text-models">🔄 拉取模型</button>
+              </div>
+              <div class="cfg-model-picker is-hidden" id="text-model-picker">
+                <input class="cfg-input cfg-filter-input" id="cfg-text-model-filter" type="text" placeholder="输入关键词筛选文本模型（如 gemini / gpt / deepseek / sonar）…" autocomplete="off" spellcheck="false" />
+                <select class="cfg-select" id="cfg-text-model-select" aria-label="从已拉取的文本模型列表选择"></select>
+              </div>
+              <div class="cfg-chips" aria-label="常用文本编词模型一键填入">
+                <button type="button" class="cfg-chip" data-text-model-chip="gemini-2.5-flash">gemini-2.5-flash</button>
+                <button type="button" class="cfg-chip" data-text-model-chip="gemini-2.5-pro">gemini-2.5-pro</button>
+                <button type="button" class="cfg-chip" data-text-model-chip="gpt-4o-mini">gpt-4o-mini</button>
+                <button type="button" class="cfg-chip" data-text-model-chip="deepseek-chat">deepseek-chat</button>
+              </div>
+            </div>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-text-search-mode">联网搜索方式</label>
+              <select class="cfg-select" id="cfg-text-search-mode">
+                <option value="auto">自动联网（公开地理百科检索 + 模型原生联网，不兼容自动降级）</option>
+                <option value="model_native">仅模型原生联网（Gemini Search / OpenAI Search / Perplexity）</option>
+                <option value="public_only">仅公开地理与百科检索注入（兼容所有无联网中转站）</option>
+                <option value="off">关闭联网（仅用文本模型自身知识编词）</option>
+              </select>
+            </div>
+            <label class="cfg-check" for="cfg-text-st-proxy">
+              <input type="checkbox" id="cfg-text-st-proxy" />
+              <span>走酒馆后端代理（防 CORS 跨域）</span>
+            </label>
+            <div class="cfg-field">
+              <label class="cfg-label" for="cfg-text-sys-prompt">额外编词补充规则（可选）</label>
+              <textarea class="cfg-textarea" id="cfg-text-sys-prompt" placeholder="留空使用内置 2.5D 建筑航拍编词规则；可补充你偏好的画风或镜头细节" spellcheck="false"></textarea>
             </div>
           </section>
         </div>
@@ -1471,6 +1594,7 @@ function bootApp() {
     panoPlace: null,
     panoCustom: null,
     slotPrompts: {},
+    slotResearched: {},
     slotBusy: false,
     slotOpenToken: 0
   };
@@ -2284,11 +2408,64 @@ function bootApp() {
   var pDrag = { on: false, sx: 0, sy: 0, cx: 0, cy: 0, startTime: 0, moved: false };
   var panoLastTap = { t: 0, x: 0, y: 0 };
 
+  function getImageProviderLabel(cfg) {
+    if (!IMG_GEN && !cfg) return '生图接口未加载';
+    cfg = cfg || (IMG_GEN ? IMG_GEN.getConfig() : null);
+    if (!cfg) return '生图接口未加载';
+    if (cfg.provider === 'zhihuiji') return '🎨 智绘姬';
+    return '🍌 ' + ((cfg.banana && cfg.banana.model) || 'Banana未选模型');
+  }
+
+  function getTextModelBadge(cfg) {
+    cfg = cfg || (IMG_GEN ? IMG_GEN.getConfig() : null);
+    if (!cfg || !cfg.textModel) return '直出';
+    if (!cfg.textModel.enabled) return '直出';
+    if (IMG_GEN && typeof IMG_GEN.isTextModelConfigured === 'function' && IMG_GEN.isTextModelConfigured(cfg)) {
+      return '🧠 ' + cfg.textModel.model;
+    }
+    return '🧠 文本模型待配置';
+  }
+
   function getProviderLabel(cfg) {
-    if (!IMG_GEN) return '生图接口未加载';
-    cfg = cfg || IMG_GEN.getConfig();
-    if (cfg.provider === 'zhihuiji') return '🎨 智绘姬 (st-chatu8)';
-    return '🍌 Banana · ' + ((cfg.banana && cfg.banana.model) || '未选模型');
+    if (!IMG_GEN && !cfg) return '生图接口未加载';
+    cfg = cfg || (IMG_GEN ? IMG_GEN.getConfig() : null);
+    if (!cfg) return '生图接口未加载';
+    var imgPart = getImageProviderLabel(cfg);
+    if (cfg.textModel && cfg.textModel.enabled) {
+      return getTextModelBadge(cfg) + ' → ' + imgPart;
+    }
+    return imgPart;
+  }
+
+  function buildResearchBoxHtml(res) {
+    if (!res || (!res.researchNote && !(res.sources && res.sources.length))) return '';
+    var badges = [];
+    if (res.usedNativeSearch) badges.push('模型原生联网');
+    if (res.usedPublicSearch) badges.push('地理/百科检索');
+    if (res.nativeSearchFallback) badges.push('原生联网已自动降级');
+    var head = '🌐 文本模型已联网考据' + (res.model ? ('（' + res.model + '）') : '') + (badges.length ? (' · ' + badges.join(' + ')) : '');
+    var noteHtml = res.researchNote ? ('<div class="slot-research-note">' + escHtml(res.researchNote) + '</div>') : '';
+    var srcList = Array.isArray(res.sources) ? res.sources : [];
+    var srcHtml = srcList.length
+      ? '<div class="slot-research-sources">' + srcList.map(function (s) {
+          var label = (s.source ? ('[' + s.source + '] ') : '') + (s.title || '');
+          var url = (s.url && /^https?:\/\//i.test(s.url)) ? s.url : '';
+          if (url) {
+            return '<a class="slot-source-tag" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(label) + '</a>';
+          }
+          return '<span class="slot-source-tag">' + escHtml(label) + '</span>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="slot-research-head">' + escHtml(head) + '</div>' + noteHtml + srcHtml;
+  }
+
+  function updateSlotResearchBox(placeId) {
+    var box = document.getElementById('slot-research-box');
+    if (!box) return;
+    var res = placeId ? state.slotResearched[placeId] : null;
+    var html = buildResearchBoxHtml(res);
+    box.innerHTML = html;
+    box.classList.toggle('is-hidden', !html);
   }
 
   function getDefaultPrompt(place, kind) {
@@ -2328,6 +2505,8 @@ function bootApp() {
     [btnPanoGenNight, btnPanoRegen, btnPanoDelCustom].forEach(function (b) { if (b) b.disabled = panoBusy; });
     var gen = document.getElementById('slot-gen-day');
     if (gen) gen.disabled = panoBusy;
+    var resBtn = document.getElementById('slot-research-btn');
+    if (resBtn) resBtn.disabled = panoBusy;
     var hint = document.getElementById('pano-hint-gen-night');
     if (hint) hint.disabled = panoBusy;
   }
@@ -2348,20 +2527,45 @@ function bootApp() {
 
   function refreshSlotChannelPill() {
     var el = document.getElementById('slot-channel-pill');
-    if (!el) return;
-    el.textContent = '当前通道：' + getProviderLabel() + ' · 点击切换 / 配置';
+    if (el) el.textContent = '当前出图链路：' + getProviderLabel() + ' · 点击配置';
+    var genBtn = document.getElementById('slot-gen-day');
+    if (genBtn && IMG_GEN) {
+      var cfg = IMG_GEN.getConfig();
+      var hasRes = state.panoPlace && state.slotResearched[state.panoPlace.id];
+      genBtn.textContent = (cfg.textModel && cfg.textModel.enabled && !hasRes)
+        ? '✦ 联网编词并生成 2.5D（日图）'
+        : '✦ 生成 2.5D 实景（日图）';
+    }
+    if (!panoBusy && state.panoMode === 'SLOT') {
+      var stEl = document.getElementById('slot-gen-status');
+      if (stEl && !stEl.classList.contains('is-ok')) {
+        var hint = getSlotInitialHint();
+        setSlotStatus(hint.text, hint.kind);
+      }
+    }
   }
 
   function getSlotInitialHint() {
     if (!IMG_GEN) return { text: '生图桥接没有加载成功，请刷新地图后再试。', kind: 'error' };
     var cfg = IMG_GEN.getConfig();
+    var textOn = Boolean(cfg.textModel && cfg.textModel.enabled);
+    var textReady = typeof IMG_GEN.isTextModelConfigured === 'function' ? IMG_GEN.isTextModelConfigured(cfg) : false;
+    if (textOn && !textReady) {
+      return { text: '还差文本模型配置：请点「⚙ 配置模型与接口 → 🧠 文本模型」填写地址、Key 并拉取模型（可一键复用 Banana 地址与 Key）。', kind: '' };
+    }
     if (cfg.provider === 'banana') {
       if (!cfg.banana.baseUrl || !cfg.banana.apiKey) {
-        return { text: '还差 Banana 接口地址或 API Key。点「⚙ 配置生图接口」补齐后，再回来生成。', kind: '' };
+        return { text: '还差 Banana 接口地址或 API Key。点「⚙ 配置模型与接口」补齐后，再回来生成。', kind: '' };
       }
-      return { text: '已选 ' + getProviderLabel(cfg) + '。点「✦ 生成 2.5D 实景（日图）」开始绘制。', kind: '' };
+      if (textOn) {
+        return { text: '链路已就绪：点击生成后，先由文本模型（' + cfg.textModel.model + '）联网搜索并编词，再交给 Banana（' + cfg.banana.model + '）出图。', kind: '' };
+      }
+      return { text: '已选 ' + getImageProviderLabel(cfg) + '。点「✦ 生成 2.5D 实景（日图）」开始绘制。', kind: '' };
     }
-    return { text: '已选 ' + getProviderLabel(cfg) + '。建议先点配置确认智绘姬体检就绪，再回来生成。', kind: '' };
+    if (textOn) {
+      return { text: '链路已就绪：先由文本模型（' + cfg.textModel.model + '）联网搜索编词，再交给智绘姬出图。', kind: '' };
+    }
+    return { text: '已选 ' + getImageProviderLabel(cfg) + '。建议先点配置确认智绘姬体检就绪，再回来生成。', kind: '' };
   }
 
   function renderSlotLoading(place) {
@@ -2376,7 +2580,7 @@ function bootApp() {
   function renderSlotPoiCard(place) {
     panoPoiCard.innerHTML =
       '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
-      '<div style="font-size:11.5px;line-height:1.55;color:#cbd5e1;">这里还没有 2.5D 实景。填好上方英文提示词并生成日图后，会自动存进这台设备，下次打开就直接看实景。</div>' +
+      '<div style="font-size:11.5px;line-height:1.55;color:#cbd5e1;">这里还没有 2.5D 实景。点生成后会先由文本模型按地点与名称联网搜索并编写提示词，再交给生图模型出图并保存在本设备。</div>' +
       '<div class="pano-poi-actions">' +
         '<button type="button" class="pano-mini-btn active" id="slot-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
         '<button type="button" class="pano-mini-btn" id="slot-quick-gen">✦ 生成 2.5D 实景</button>' +
@@ -2400,19 +2604,28 @@ function bootApp() {
     var coord = (isFinite(lat) && isFinite(lon)) ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '坐标待补充';
     if (!state.slotPrompts[place.id]) state.slotPrompts[place.id] = getDefaultPrompt(place, 'day');
     var hint = getSlotInitialHint();
+    var cfg = IMG_GEN ? IMG_GEN.getConfig() : null;
+    var textOn = Boolean(cfg && cfg.textModel && cfg.textModel.enabled);
+    var resRec = state.slotResearched[place.id] || null;
+    var resHtml = buildResearchBoxHtml(resRec);
+    var primaryBtnText = (textOn && !resRec) ? '✦ 联网编词并生成 2.5D（日图）' : '✦ 生成 2.5D 实景（日图）';
 
     panoSlotLayer.innerHTML =
       '<div class="slot-inner"><section class="slot-card" aria-label="2.5D 实景待绘槽位">' +
         '<div class="slot-eyebrow">2.5D 实景待绘 · 原生 1:1 槽位</div>' +
         '<h2 class="slot-title">' + escHtml(place.name) + '</h2>' +
         '<div class="slot-meta">' + escHtml(region) + ' · 经纬度 ' + escHtml(coord) + '</div>' +
-        '<p class="slot-summary">' + escHtml(place.summary || '这里已经接入全球中文地图坐标，还没有专属 2.5D 实景。你可以用自己的 Banana 接口或智绘姬画一张。') + '</p>' +
-        '<button type="button" class="slot-channel-btn" id="slot-channel-pill">当前通道：' + escHtml(getProviderLabel()) + ' · 点击切换 / 配置</button>' +
-        '<label class="slot-label" for="slot-prompt">英文 2.5D 提示词（可改）</label>' +
+        '<p class="slot-summary">' + escHtml(place.summary || '这里已经接入全球中文地图坐标，还没有专属 2.5D 实景。系统将先由文本模型按地点与名称联网搜索并编写提示词，再交给生图模型绘制。') + '</p>' +
+        '<button type="button" class="slot-channel-btn" id="slot-channel-pill">当前出图链路：' + escHtml(getProviderLabel()) + ' · 点击配置</button>' +
+        '<div class="slot-prompt-head">' +
+          '<label class="slot-label" for="slot-prompt">英文 2.5D 提示词（出图前自动联网编词，也可先试编微调）</label>' +
+          '<button type="button" class="slot-mini-btn" id="slot-research-btn">🌐 仅联网搜图编词</button>' +
+        '</div>' +
+        '<div class="slot-research-box' + (resHtml ? '' : ' is-hidden') + '" id="slot-research-box" aria-live="polite">' + resHtml + '</div>' +
         '<textarea class="slot-prompt" id="slot-prompt" spellcheck="false" autocomplete="off">' + escHtml(state.slotPrompts[place.id]) + '</textarea>' +
         '<div class="slot-primary-row">' +
-          '<button type="button" class="slot-primary-btn" id="slot-gen-day">✦ 生成 2.5D 实景（日图）</button>' +
-          '<button type="button" class="slot-secondary-btn" id="slot-open-cfg">⚙ 配置生图接口</button>' +
+          '<button type="button" class="slot-primary-btn" id="slot-gen-day">' + escHtml(primaryBtnText) + '</button>' +
+          '<button type="button" class="slot-secondary-btn" id="slot-open-cfg">⚙ 配置模型与接口</button>' +
         '</div>' +
         '<div class="slot-status' + (hint.kind ? ' is-' + hint.kind : '') + '" id="slot-gen-status" role="status" aria-live="polite">' + escHtml(hint.text) + '</div>' +
         '<div class="slot-demo-row">' +
@@ -2424,6 +2637,8 @@ function bootApp() {
 
     var promptEl = document.getElementById('slot-prompt');
     if (promptEl) promptEl.addEventListener('input', function () { state.slotPrompts[place.id] = promptEl.value; });
+    var researchBtn = document.getElementById('slot-research-btn');
+    if (researchBtn) researchBtn.addEventListener('click', function () { runSlotPromptResearch(place); });
     var channelBtn = document.getElementById('slot-channel-pill');
     if (channelBtn) channelBtn.addEventListener('click', function () { openImgGenModal(); });
     var cfgBtn = document.getElementById('slot-open-cfg');
@@ -2763,9 +2978,13 @@ function bootApp() {
     var hintHtml = hasRealNight ? '' :
       '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">现在只有日图，夜晚先用冷色光影模拟。点「🌙 生成像素锁位夜图」，会以这张日图为参考生成真夜景。</div>' +
       '<button type="button" class="pano-mini-btn active" id="pano-hint-gen-night">🌙 生成像素锁位夜图</button>';
+    var researchHtml = (record && record.researchNote)
+      ? '<div style="font-size:11px;line-height:1.45;color:#86efac;padding:4px 7px;border-radius:7px;background:rgba(11,24,20,0.62);border:1px solid rgba(134,239,172,0.28);">🌐 考据：' + escHtml(record.researchNote) + '</div>'
+      : '';
     panoPoiCard.innerHTML =
       '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
       '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">' + escHtml(place.summary || '这张 2.5D 实景由你生成，保存在当前浏览器。') + '</div>' +
+      researchHtml +
       hintHtml +
       '<div class="pano-poi-actions">' +
         '<button type="button" class="pano-mini-btn active" id="custom-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
@@ -2782,36 +3001,122 @@ function bootApp() {
     if (hn) hn.addEventListener('click', generateCustomNight);
   }
 
+  async function runSlotPromptResearch(place) {
+    if (panoBusy || !place) return;
+    if (!IMG_GEN || typeof IMG_GEN.researchAndBuildPrompt !== 'function') {
+      setSlotStatus('文本编词桥接没有加载成功，请刷新地图后再试。', 'error');
+      return;
+    }
+    var cfg = IMG_GEN.getConfig();
+    if (!IMG_GEN.isTextModelConfigured(cfg)) {
+      setSlotStatus('请先配置文本模型接口（点「⚙ 配置模型与接口 → 🧠 文本模型」填写地址、Key 并拉取模型）。', 'error');
+      return;
+    }
+    var token = ++state.slotOpenToken;
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country] || null;
+    setPanoActionBusy(true);
+    setSlotStatus('正在由文本模型（' + cfg.textModel.model + '）联网检索「' + place.name + '」并编写 2.5D 提示词…', '');
+    try {
+      var res = await IMG_GEN.researchAndBuildPrompt({
+        place: place,
+        cityObj: cityObj,
+        countryObj: coObj,
+        mode: 'day',
+        config: cfg,
+        onProgress: function (msg) {
+          if (token === state.slotOpenToken) setSlotStatus(String(msg || '正在联网编词…'), '');
+        }
+      });
+      setPanoActionBusy(false);
+      if (token !== state.slotOpenToken || !state.panoOpen || state.panoScopeId !== place.id) return;
+      state.slotPrompts[place.id] = res.prompt;
+      state.slotResearched[place.id] = res;
+      var promptEl = document.getElementById('slot-prompt');
+      if (promptEl) promptEl.value = res.prompt;
+      updateSlotResearchBox(place.id);
+      refreshSlotChannelPill();
+      setSlotStatus('✅ 文本模型已联网考据并写好 2.5D 提示词！你可以微调后直接点「✦ 生成 2.5D 实景（日图）」。', 'ok');
+    } catch (err) {
+      setPanoActionBusy(false);
+      if (token === state.slotOpenToken) setSlotStatus('联网编词没有成功：' + ((err && err.message) || err), 'error');
+    }
+  }
+
   async function startSlotDayGeneration(place) {
     if (panoBusy) return;
     if (!IMG_GEN) { setSlotStatus('生图桥接没有加载成功，请刷新地图后再试。', 'error'); return; }
+    var cfg = IMG_GEN.getConfig();
+    var textOn = Boolean(cfg.textModel && cfg.textModel.enabled);
+    var alreadyResearched = state.slotResearched[place.id] || null;
     var promptEl = document.getElementById('slot-prompt');
     var prompt = promptEl ? promptEl.value.trim() : String(state.slotPrompts[place.id] || '').trim();
-    if (!prompt) { setSlotStatus('请先填写英文 2.5D 提示词，再点生成。', 'error'); if (promptEl) promptEl.focus(); return; }
-    state.slotPrompts[place.id] = prompt;
+
+    if (textOn && !alreadyResearched) {
+      if (!IMG_GEN.isTextModelConfigured(cfg)) {
+        setSlotStatus('请先配置文本模型接口：点「⚙ 配置模型与接口 → 🧠 文本模型」填写地址、Key 并拉取模型（或关闭自动编词开关后再直出）。', 'error');
+        return;
+      }
+    } else if (!prompt) {
+      setSlotStatus('请先填写英文 2.5D 提示词，再点生成。', 'error');
+      if (promptEl) promptEl.focus();
+      return;
+    }
+
+    if (prompt) state.slotPrompts[place.id] = prompt;
     var token = ++state.slotOpenToken;
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country] || null;
     setPanoActionBusy(true);
-    setSlotStatus('正在连接生图通道，准备绘制「' + place.name + '」…', '');
+    setSlotStatus(
+      (textOn && !alreadyResearched)
+        ? ('1/2 正在由文本模型联网搜索「' + place.name + '」并编写提示词…')
+        : ('正在连接生图通道，准备绘制「' + place.name + '」…'),
+      ''
+    );
+
     try {
-      var cfg = IMG_GEN.getConfig();
-      var dataUrl = await IMG_GEN.generate({
+      var res = await IMG_GEN.generateWithPipeline({
+        place: place,
+        cityObj: cityObj,
+        countryObj: coObj,
+        mode: 'day',
         prompt: prompt,
+        config: cfg,
+        skipTextModel: Boolean(!textOn || alreadyResearched),
+        onPromptReady: function (research) {
+          if (token !== state.slotOpenToken) return;
+          state.slotPrompts[place.id] = research.prompt;
+          state.slotResearched[place.id] = research;
+          var pEl = document.getElementById('slot-prompt');
+          if (pEl) pEl.value = research.prompt;
+          updateSlotResearchBox(place.id);
+        },
         onProgress: function (msg) {
           if (token === state.slotOpenToken) setSlotStatus(String(msg || '正在生成 2.5D 日图…'), '');
         }
       });
-      if (!dataUrl || typeof dataUrl !== 'string') throw new Error('生图通道没有返回有效图片');
+      if (!res || !res.imageData || typeof res.imageData !== 'string') throw new Error('生图通道没有返回有效图片');
+      var researchInfo = res.research || alreadyResearched || null;
       var saved = await IMG_GEN.saveCachedScene(place.id, {
-        dayImage: dataUrl,
+        dayImage: res.imageData,
         nightImage: '',
-        dayPrompt: prompt,
+        dayPrompt: res.prompt,
         nightPrompt: '',
-        provider: cfg.provider,
-        model: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8'
+        researchNote: researchInfo ? (researchInfo.researchNote || '') : '',
+        researchSources: researchInfo && Array.isArray(researchInfo.sources) ? researchInfo.sources : [],
+        textModel: researchInfo ? (researchInfo.model || '') : '',
+        provider: res.provider || cfg.provider,
+        model: res.imageModel || (cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8')
       });
       setPanoActionBusy(false);
       if (token === state.slotOpenToken && state.panoOpen && state.panoScopeId === place.id) {
-        open25dCustomScene(place, saved || { placeId: place.id, dayImage: dataUrl, dayPrompt: prompt });
+        open25dCustomScene(place, saved || {
+          placeId: place.id,
+          dayImage: res.imageData,
+          dayPrompt: res.prompt,
+          researchNote: researchInfo ? (researchInfo.researchNote || '') : ''
+        });
       }
     } catch (err) {
       setPanoActionBusy(false);
@@ -2824,29 +3129,38 @@ function bootApp() {
     var place = state.panoPlace, rec = state.panoCustom;
     if (!place || !rec || !rec.dayImage) return;
     if (!IMG_GEN) { setCustomStatus('生图桥接没有加载成功，请刷新地图后再试。', 'error'); return; }
-    var prompt = rec.nightPrompt || getDefaultPrompt(place, 'night');
+    var cfg = IMG_GEN.getConfig();
+    var useText = Boolean(cfg.textModel && cfg.textModel.enabled && IMG_GEN.isTextModelConfigured(cfg));
+    var fallbackNightPrompt = rec.nightPrompt || getDefaultPrompt(place, 'night');
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country] || null;
     setPanoActionBusy(true);
-    setCustomStatus('正在用日图作参考，生成像素锁位夜图…', '');
+    setCustomStatus(useText ? '1/2 正在由文本模型编写像素锁位夜景提示词…' : '正在用日图作参考，生成像素锁位夜图…', '');
     try {
-      var cfg = IMG_GEN.getConfig();
-      var dataUrl = await IMG_GEN.generate({
-        prompt: prompt,
-        refImage: rec.dayImage,
+      var res = await IMG_GEN.generateWithPipeline({
+        place: place,
+        cityObj: cityObj,
+        countryObj: coObj,
         mode: 'night',
+        dayPrompt: rec.dayPrompt || state.slotPrompts[place.id] || '',
+        prompt: fallbackNightPrompt,
+        refImage: rec.dayImage,
+        config: cfg,
+        skipTextModel: !useText,
         onProgress: function (msg) { if (state.panoMode === 'CUSTOM') setCustomStatus(String(msg || '正在生成夜图…'), ''); }
       });
-      if (!dataUrl || typeof dataUrl !== 'string') throw new Error('生图通道没有返回有效图片');
+      if (!res || !res.imageData || typeof res.imageData !== 'string') throw new Error('生图通道没有返回有效图片');
       var saved = await IMG_GEN.saveCachedScene(place.id, {
-        nightImage: dataUrl,
-        nightPrompt: prompt,
-        provider: cfg.provider,
-        model: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8'
+        nightImage: res.imageData,
+        nightPrompt: res.prompt,
+        provider: res.provider || cfg.provider,
+        model: res.imageModel || (cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8')
       });
       setPanoActionBusy(false);
       if (state.panoOpen && state.panoScopeId === place.id) {
         state.hour = 21.5;
         panoSlider.value = '21.5';
-        open25dCustomScene(place, saved || Object.assign({}, rec, { nightImage: dataUrl, nightPrompt: prompt }));
+        open25dCustomScene(place, saved || Object.assign({}, rec, { nightImage: res.imageData, nightPrompt: res.prompt }));
         setCustomStatus('真夜图已生成并保存；可拖动昼夜滑块，或点「拉帘」左右对比。', 'ok');
       }
     } catch (err) {
@@ -2860,27 +3174,44 @@ function bootApp() {
     var place = state.panoPlace, rec = state.panoCustom;
     if (!place || !rec) return;
     if (!IMG_GEN) { setCustomStatus('生图桥接没有加载成功，请刷新地图后再试。', 'error'); return; }
-    var prompt = rec.dayPrompt || state.slotPrompts[place.id] || getDefaultPrompt(place, 'day');
+    var cfg = IMG_GEN.getConfig();
+    var useText = Boolean(cfg.textModel && cfg.textModel.enabled && IMG_GEN.isTextModelConfigured(cfg));
+    var fallbackDayPrompt = rec.dayPrompt || state.slotPrompts[place.id] || getDefaultPrompt(place, 'day');
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country] || null;
     setPanoActionBusy(true);
-    setCustomStatus('正在按提示词重绘日图…', '');
+    setCustomStatus(useText ? '1/2 正在重新由文本模型联网编词并重绘日图…' : '正在按提示词重绘日图…', '');
     try {
-      var cfg = IMG_GEN.getConfig();
-      var dataUrl = await IMG_GEN.generate({
-        prompt: prompt,
+      var res = await IMG_GEN.generateWithPipeline({
+        place: place,
+        cityObj: cityObj,
+        countryObj: coObj,
+        mode: 'day',
+        prompt: fallbackDayPrompt,
+        config: cfg,
+        skipTextModel: !useText,
         onProgress: function (msg) { if (state.panoMode === 'CUSTOM') setCustomStatus(String(msg || '正在重绘日图…'), ''); }
       });
-      if (!dataUrl || typeof dataUrl !== 'string') throw new Error('生图通道没有返回有效图片');
+      if (!res || !res.imageData || typeof res.imageData !== 'string') throw new Error('生图通道没有返回有效图片');
+      var researchInfo = res.research || null;
+      if (researchInfo) {
+        state.slotResearched[place.id] = researchInfo;
+        state.slotPrompts[place.id] = researchInfo.prompt;
+      }
       var saved = await IMG_GEN.saveCachedScene(place.id, {
-        dayImage: dataUrl,
+        dayImage: res.imageData,
         nightImage: '',
-        dayPrompt: prompt,
+        dayPrompt: res.prompt,
         nightPrompt: '',
-        provider: cfg.provider,
-        model: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8'
+        researchNote: researchInfo ? (researchInfo.researchNote || '') : (rec.researchNote || ''),
+        researchSources: researchInfo && Array.isArray(researchInfo.sources) ? researchInfo.sources : (rec.researchSources || []),
+        textModel: researchInfo ? (researchInfo.model || '') : (rec.textModel || ''),
+        provider: res.provider || cfg.provider,
+        model: res.imageModel || (cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8')
       });
       setPanoActionBusy(false);
       if (state.panoOpen && state.panoScopeId === place.id) {
-        open25dCustomScene(place, saved || Object.assign({}, rec, { dayImage: dataUrl, nightImage: '', dayPrompt: prompt }));
+        open25dCustomScene(place, saved || Object.assign({}, rec, { dayImage: res.imageData, nightImage: '', dayPrompt: res.prompt }));
         setCustomStatus('日图已重绘并保存。旧夜图已清空，请按新日图重新生成夜图。', 'ok');
       }
     } catch (err) {
@@ -3180,10 +3511,16 @@ function bootApp() {
   var zhjHealthCard = document.getElementById('zhj-health-card');
   var zhjProbeToken = 0;
   var imggenDraftProvider = 'banana';
+  var imggenActiveTab = 'banana';
+  var bananaFetchedModels = [];
+  var textFetchedModels = [];
+  var BANANA_REC_RE = /(?:image|banana|imagen|flux|dall|draw|midjourney|ideogram|seedream|kolors|recraft|sdxl|stable-diffusion|paint|cogview|wanx|qwen-image|gpt-image)/i;
+  var TEXT_AUX_RE = /(?:embedding|embed|whisper|tts|audio|moderation|rerank|transcribe|dall-e|imagen)/i;
   var IMGGEN_FALLBACK = {
     provider: 'banana',
-    banana: { protocol: 'openai_chat', baseUrl: '', apiKey: '', model: 'gemini-3-pro-image-preview', aspectRatio: '16:9', imageSize: '2K', useStProxy: false, timeoutSec: 120 },
-    zhihuiji: { width: 1344, height: 768, timeoutSec: 120, extraTags: '' }
+    banana: { protocol: 'openai_chat', baseUrl: '', apiKey: '', model: 'gemini-3-pro-image-preview', models: [], aspectRatio: '16:9', imageSize: '2K', useStProxy: false, timeoutSec: 120 },
+    zhihuiji: { width: 1344, height: 768, timeoutSec: 120, extraTags: '' },
+    textModel: { enabled: true, protocol: 'openai_chat', baseUrl: '', apiKey: '', model: '', models: [], webSearchMode: 'auto', useStProxy: false, timeoutSec: 90, customSystemPrompt: '' }
   };
 
   function readImgGenConfig() {
@@ -3199,40 +3536,122 @@ function bootApp() {
   function updateImgGenEffective(cfg) {
     if (!imggenEffective) return;
     cfg = cfg || readImgGenConfig();
-    imggenEffective.textContent = '当前生效：' + getProviderLabel(cfg);
+    imggenEffective.textContent = '当前链路：' + getProviderLabel(cfg);
     imggenEffective.title = imggenEffective.textContent;
   }
 
-  function selectImgGenTab(provider, persistProvider) {
-    provider = provider === 'zhihuiji' ? 'zhihuiji' : 'banana';
-    imggenDraftProvider = provider;
+  function renderModelPicker(target) {
+    var isText = target === 'textModel';
+    var list = isText ? textFetchedModels : bananaFetchedModels;
+    var picker = document.getElementById(isText ? 'text-model-picker' : 'banana-model-picker');
+    var countEl = document.getElementById(isText ? 'text-models-count' : 'banana-models-count');
+    var filterEl = document.getElementById(isText ? 'cfg-text-model-filter' : 'cfg-banana-model-filter');
+    var selectEl = document.getElementById(isText ? 'cfg-text-model-select' : 'cfg-banana-model-select');
+    var inputEl = document.getElementById(isText ? 'cfg-text-model' : 'cfg-banana-model');
+    if (!picker || !selectEl) return;
+
+    if (!list.length) {
+      picker.classList.add('is-hidden');
+      if (countEl) countEl.textContent = '';
+      selectEl.innerHTML = '';
+      return;
+    }
+
+    picker.classList.remove('is-hidden');
+    var kw = filterEl ? filterEl.value.trim().toLowerCase() : '';
+    var filtered = kw ? list.filter(function (id) { return id.toLowerCase().indexOf(kw) >= 0; }) : list.slice();
+    var rec = [];
+    var rest = [];
+    for (var i = 0; i < filtered.length; i++) {
+      var id = filtered[i];
+      if (isText ? !TEXT_AUX_RE.test(id) : BANANA_REC_RE.test(id)) rec.push(id);
+      else rest.push(id);
+    }
+
+    if (countEl) {
+      countEl.textContent = kw
+        ? ('匹配 ' + filtered.length + ' / ' + list.length + ' 个')
+        : ('已拉取 ' + list.length + ' 个');
+    }
+
+    selectEl.innerHTML = '';
+    var curVal = inputEl ? inputEl.value.trim() : '';
+    var phOpt = document.createElement('option');
+    phOpt.value = '';
+    phOpt.textContent = filtered.length
+      ? ('— 点此从已拉取的 ' + filtered.length + ' 个模型中选择 —')
+      : '— 没有匹配的模型，请清空筛选词 —';
+    selectEl.appendChild(phOpt);
+
+    function appendGroup(label, items) {
+      if (!items.length) return;
+      var grp = document.createElement('optgroup');
+      grp.label = label;
+      for (var j = 0; j < items.length; j++) {
+        var opt = document.createElement('option');
+        opt.value = items[j];
+        opt.textContent = items[j];
+        if (items[j] === curVal) opt.selected = true;
+        grp.appendChild(opt);
+      }
+      selectEl.appendChild(grp);
+    }
+
+    if (isText) {
+      appendGroup('对话/联网文本模型（' + rec.length + '）', rec);
+      appendGroup('其他模型（' + rest.length + '）', rest);
+    } else {
+      appendGroup('推荐生图模型（' + rec.length + '）', rec);
+      appendGroup('其他模型（' + rest.length + '）', rest);
+    }
+  }
+
+  function selectImgGenTab(tab, persistProvider) {
+    if (tab !== 'banana' && tab !== 'zhihuiji' && tab !== 'textModel') tab = 'banana';
+    imggenActiveTab = tab;
+    if (tab === 'banana' || tab === 'zhihuiji') {
+      imggenDraftProvider = tab;
+    }
     document.querySelectorAll('[data-imggen-tab]').forEach(function (b) {
-      var active = b.getAttribute('data-imggen-tab') === provider;
+      var active = b.getAttribute('data-imggen-tab') === tab;
       b.classList.toggle('active', active);
       b.setAttribute('aria-selected', active ? 'true' : 'false');
     });
     document.querySelectorAll('[data-imggen-pane]').forEach(function (p) {
-      p.classList.toggle('is-active', p.getAttribute('data-imggen-pane') === provider);
+      p.classList.toggle('is-active', p.getAttribute('data-imggen-pane') === tab);
     });
-    if (persistProvider && IMG_GEN) {
+    var testBtn = document.getElementById('btn-imggen-test');
+    if (testBtn) {
+      testBtn.textContent = tab === 'textModel' ? '🧪 测试文本接口' : '🧪 测试连通';
+    }
+    if (persistProvider && (tab === 'banana' || tab === 'zhihuiji') && IMG_GEN) {
       try {
-        var saved = IMG_GEN.setConfig({ provider: provider });
+        var saved = IMG_GEN.setConfig({ provider: tab });
         updateImgGenEffective(saved);
       } catch (_ePersist) {
-        updateImgGenEffective(Object.assign({}, readImgGenConfig(), { provider: provider }));
+        updateImgGenEffective(Object.assign({}, readImgGenConfig(), { provider: tab }));
       }
     } else {
       var shown = readImgGenConfig();
-      shown.provider = provider;
+      shown.provider = imggenDraftProvider;
       updateImgGenEffective(shown);
     }
     refreshSlotChannelPill();
+  }
+
+  function syncModelChips(selector, attrName, value) {
+    document.querySelectorAll(selector).forEach(function (chip) {
+      chip.classList.toggle('active', chip.getAttribute(attrName) === value);
+    });
   }
 
   function fillImgGenForm(cfg) {
     cfg = cfg || readImgGenConfig();
     var b = cfg.banana || IMGGEN_FALLBACK.banana;
     var z = cfg.zhihuiji || IMGGEN_FALLBACK.zhihuiji;
+    var t = cfg.textModel || IMGGEN_FALLBACK.textModel;
+    imggenDraftProvider = cfg.provider === 'zhihuiji' ? 'zhihuiji' : 'banana';
+
     document.getElementById('cfg-banana-protocol').value = b.protocol || 'openai_chat';
     document.getElementById('cfg-banana-base-url').value = b.baseUrl || '';
     var keyEl = document.getElementById('cfg-banana-api-key');
@@ -3244,22 +3663,45 @@ function bootApp() {
     document.getElementById('cfg-banana-size').value = b.imageSize || '2K';
     document.getElementById('cfg-banana-timeout').value = b.timeoutSec || 120;
     document.getElementById('cfg-banana-st-proxy').checked = Boolean(b.useStProxy);
-    document.querySelectorAll('[data-model-chip]').forEach(function (chip) {
-      chip.classList.toggle('active', chip.getAttribute('data-model-chip') === b.model);
-    });
+    bananaFetchedModels = Array.isArray(b.models) ? b.models.slice() : [];
+    var bFilter = document.getElementById('cfg-banana-model-filter');
+    if (bFilter) bFilter.value = '';
+    renderModelPicker('banana');
+    syncModelChips('[data-model-chip]', 'data-model-chip', b.model || '');
+
     var zRes = String(z.width || 1344) + 'x' + String(z.height || 768);
     var resEl = document.getElementById('cfg-zhj-res');
     resEl.value = zRes;
     if (resEl.value !== zRes) resEl.value = '1344x768';
     document.getElementById('cfg-zhj-timeout').value = z.timeoutSec || 120;
     document.getElementById('cfg-zhj-extra').value = z.extraTags || '';
-    selectImgGenTab(cfg.provider === 'zhihuiji' ? 'zhihuiji' : 'banana', false);
+
+    document.getElementById('cfg-text-enabled').checked = t.enabled !== false;
+    document.getElementById('cfg-text-protocol').value = t.protocol || 'openai_chat';
+    document.getElementById('cfg-text-base-url').value = t.baseUrl || '';
+    var tKeyEl = document.getElementById('cfg-text-api-key');
+    tKeyEl.value = t.apiKey || '';
+    tKeyEl.type = 'password';
+    document.getElementById('btn-toggle-text-key').textContent = '显示';
+    document.getElementById('cfg-text-model').value = t.model || '';
+    document.getElementById('cfg-text-search-mode').value = t.webSearchMode || 'auto';
+    document.getElementById('cfg-text-timeout').value = t.timeoutSec || 90;
+    document.getElementById('cfg-text-st-proxy').checked = Boolean(t.useStProxy);
+    document.getElementById('cfg-text-sys-prompt').value = t.customSystemPrompt || '';
+    textFetchedModels = Array.isArray(t.models) ? t.models.slice() : [];
+    var tFilter = document.getElementById('cfg-text-model-filter');
+    if (tFilter) tFilter.value = '';
+    renderModelPicker('textModel');
+    syncModelChips('[data-text-model-chip]', 'data-text-model-chip', t.model || '');
+
+    selectImgGenTab(imggenDraftProvider, false);
   }
 
   function collectImgGenDraft() {
     var resParts = String(document.getElementById('cfg-zhj-res').value || '1344x768').split('x');
     var bt = Number(document.getElementById('cfg-banana-timeout').value);
     var zt = Number(document.getElementById('cfg-zhj-timeout').value);
+    var tt = Number(document.getElementById('cfg-text-timeout').value);
     return {
       provider: imggenDraftProvider,
       banana: {
@@ -3267,6 +3709,7 @@ function bootApp() {
         baseUrl: document.getElementById('cfg-banana-base-url').value.trim(),
         apiKey: document.getElementById('cfg-banana-api-key').value.trim(),
         model: document.getElementById('cfg-banana-model').value.trim(),
+        models: bananaFetchedModels.slice(),
         aspectRatio: document.getElementById('cfg-banana-aspect').value,
         imageSize: document.getElementById('cfg-banana-size').value,
         useStProxy: document.getElementById('cfg-banana-st-proxy').checked,
@@ -3277,8 +3720,61 @@ function bootApp() {
         height: Number(resParts[1]) || 768,
         timeoutSec: isFinite(zt) ? zt : 120,
         extraTags: document.getElementById('cfg-zhj-extra').value.trim()
+      },
+      textModel: {
+        enabled: document.getElementById('cfg-text-enabled').checked,
+        protocol: document.getElementById('cfg-text-protocol').value,
+        baseUrl: document.getElementById('cfg-text-base-url').value.trim(),
+        apiKey: document.getElementById('cfg-text-api-key').value.trim(),
+        model: document.getElementById('cfg-text-model').value.trim(),
+        models: textFetchedModels.slice(),
+        webSearchMode: document.getElementById('cfg-text-search-mode').value,
+        useStProxy: document.getElementById('cfg-text-st-proxy').checked,
+        timeoutSec: isFinite(tt) ? tt : 90,
+        customSystemPrompt: document.getElementById('cfg-text-sys-prompt').value.trim()
       }
     };
+  }
+
+  async function fetchModelsForTarget(target) {
+    if (!IMG_GEN || typeof IMG_GEN.fetchModels !== 'function') {
+      setImgGenStatus('生图桥接没有加载成功，暂时无法拉取模型。', 'error');
+      return;
+    }
+    var isText = target === 'textModel';
+    var btn = document.getElementById(isText ? 'btn-fetch-text-models' : 'btn-fetch-banana-models');
+    var inputEl = document.getElementById(isText ? 'cfg-text-model' : 'cfg-banana-model');
+    if (btn) btn.disabled = true;
+    setImgGenStatus('⏳ 正在拉取' + (isText ? '文本模型' : ' Banana ') + '可用模型列表，请稍候…', '');
+    try {
+      var draft = collectImgGenDraft();
+      var res = await IMG_GEN.fetchModels(target, draft);
+      if (isText) textFetchedModels = res.models.slice();
+      else bananaFetchedModels = res.models.slice();
+
+      var curModel = inputEl ? inputEl.value.trim() : '';
+      if (!curModel && res.models.length && inputEl) {
+        inputEl.value = (res.recommended && res.recommended[0]) || res.models[0];
+        syncModelChips(isText ? '[data-text-model-chip]' : '[data-model-chip]', isText ? 'data-text-model-chip' : 'data-model-chip', inputEl.value);
+      }
+      renderModelPicker(target);
+
+      try {
+        var patch = isText
+          ? { textModel: { models: textFetchedModels.slice() } }
+          : { banana: { models: bananaFetchedModels.slice() } };
+        IMG_GEN.setConfig(patch);
+      } catch (_eCache) {}
+
+      var recHint = (!isText && res.recommended && res.recommended.length)
+        ? ('（其中 ' + res.recommended.length + ' 个推荐生图模型已置顶）')
+        : '';
+      setImgGenStatus('✅ 拉取成功：共获取 ' + res.total + ' 个模型' + recHint + '，请从下拉列表选择。', 'ok');
+    } catch (err) {
+      setImgGenStatus('拉取模型失败：' + ((err && err.message) || err), 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function renderZhihuijiProbe(probe) {
@@ -3319,9 +3815,10 @@ function bootApp() {
     }
   }
 
-  function openImgGenModal(provider) {
+  function openImgGenModal(tab) {
     fillImgGenForm(readImgGenConfig());
-    if (provider === 'banana' || provider === 'zhihuiji') selectImgGenTab(provider, true);
+    if (tab === 'banana' || tab === 'zhihuiji') selectImgGenTab(tab, true);
+    else if (tab === 'textModel') selectImgGenTab('textModel', false);
     closeMobileLayers();
     setImgGenStatus('', '');
     imggenModal.classList.add('is-open');
@@ -3348,7 +3845,8 @@ function bootApp() {
       refreshSlotChannelPill();
       document.getElementById('cfg-banana-timeout').value = saved.banana.timeoutSec;
       document.getElementById('cfg-zhj-timeout').value = saved.zhihuiji.timeoutSec;
-      setImgGenStatus('✅ 配置已保存，当前生效：' + getProviderLabel(saved) + '。', 'ok');
+      document.getElementById('cfg-text-timeout').value = saved.textModel.timeoutSec;
+      setImgGenStatus('✅ 全部配置已保存，当前链路：' + getProviderLabel(saved) + '。', 'ok');
       return saved;
     } catch (err) {
       setImgGenStatus('保存没有成功：' + ((err && err.message) || err), 'error');
@@ -3363,9 +3861,19 @@ function bootApp() {
     }
     var btn = document.getElementById('btn-imggen-test');
     if (btn) btn.disabled = true;
-    setImgGenStatus('⏳ 正在测试连通，请稍候…', '');
+    var tab = imggenActiveTab;
+    setImgGenStatus('⏳ 正在测试' + (tab === 'textModel' ? '文本模型接口' : '生图通道') + '连通，请稍候…', '');
     try {
-      var result = await IMG_GEN.testConnection(collectImgGenDraft());
+      var result = await IMG_GEN.testConnection(collectImgGenDraft(), tab);
+      if (result && Array.isArray(result.models) && result.models.length) {
+        if (tab === 'textModel') {
+          textFetchedModels = result.models.slice();
+          renderModelPicker('textModel');
+        } else if (tab === 'banana') {
+          bananaFetchedModels = result.models.slice();
+          renderModelPicker('banana');
+        }
+      }
       setImgGenStatus((result && result.msg) || '测试完成', result && result.ok ? 'ok' : 'error');
     } catch (err) {
       setImgGenStatus('测试没有成功：' + ((err && err.message) || err), 'error');
@@ -3380,8 +3888,9 @@ function bootApp() {
   document.getElementById('btn-mob-layers').addEventListener('click', toggleMobileLayers);
   document.querySelectorAll('[data-imggen-tab]').forEach(function (tab) {
     tab.addEventListener('click', function () {
-      selectImgGenTab(tab.getAttribute('data-imggen-tab'), true);
-      probeZhihuijiLive();
+      var targetTab = tab.getAttribute('data-imggen-tab');
+      selectImgGenTab(targetTab, targetTab === 'banana' || targetTab === 'zhihuiji');
+      if (targetTab === 'zhihuiji') probeZhihuijiLive();
     });
   });
   document.getElementById('btn-toggle-banana-key').addEventListener('click', function () {
@@ -3390,11 +3899,49 @@ function bootApp() {
     keyEl.type = show ? 'text' : 'password';
     this.textContent = show ? '隐藏' : '显示';
   });
+  document.getElementById('btn-toggle-text-key').addEventListener('click', function () {
+    var keyEl = document.getElementById('cfg-text-api-key');
+    var show = keyEl.type === 'password';
+    keyEl.type = show ? 'text' : 'password';
+    this.textContent = show ? '隐藏' : '显示';
+  });
+  document.getElementById('btn-fetch-banana-models').addEventListener('click', function () { fetchModelsForTarget('banana'); });
+  document.getElementById('btn-fetch-text-models').addEventListener('click', function () { fetchModelsForTarget('textModel'); });
+  document.getElementById('cfg-banana-model-filter').addEventListener('input', function () { renderModelPicker('banana'); });
+  document.getElementById('cfg-text-model-filter').addEventListener('input', function () { renderModelPicker('textModel'); });
+  document.getElementById('cfg-banana-model-select').addEventListener('change', function () {
+    if (!this.value) return;
+    document.getElementById('cfg-banana-model').value = this.value;
+    syncModelChips('[data-model-chip]', 'data-model-chip', this.value);
+  });
+  document.getElementById('cfg-text-model-select').addEventListener('change', function () {
+    if (!this.value) return;
+    document.getElementById('cfg-text-model').value = this.value;
+    syncModelChips('[data-text-model-chip]', 'data-text-model-chip', this.value);
+  });
+  document.getElementById('btn-text-copy-banana').addEventListener('click', function () {
+    var bProto = document.getElementById('cfg-banana-protocol').value;
+    var bUrl = document.getElementById('cfg-banana-base-url').value.trim();
+    var bKey = document.getElementById('cfg-banana-api-key').value.trim();
+    var bProxy = document.getElementById('cfg-banana-st-proxy').checked;
+    document.getElementById('cfg-text-protocol').value = bProto === 'gemini_native' ? 'gemini_native' : 'openai_chat';
+    document.getElementById('cfg-text-base-url').value = bUrl;
+    document.getElementById('cfg-text-api-key').value = bKey;
+    document.getElementById('cfg-text-st-proxy').checked = bProxy;
+    setImgGenStatus('📋 已从 Banana 复制接口地址、API Key 与代理设置，请点击「🔄 拉取模型」选择文本模型后保存。', 'ok');
+  });
   document.querySelectorAll('[data-model-chip]').forEach(function (chip) {
     chip.addEventListener('click', function () {
       var model = chip.getAttribute('data-model-chip');
       document.getElementById('cfg-banana-model').value = model;
-      document.querySelectorAll('[data-model-chip]').forEach(function (c) { c.classList.toggle('active', c === chip); });
+      syncModelChips('[data-model-chip]', 'data-model-chip', model);
+    });
+  });
+  document.querySelectorAll('[data-text-model-chip]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var model = chip.getAttribute('data-text-model-chip');
+      document.getElementById('cfg-text-model').value = model;
+      syncModelChips('[data-text-model-chip]', 'data-text-model-chip', model);
     });
   });
   document.getElementById('btn-zhj-refresh').addEventListener('click', probeZhihuijiLive);
@@ -3402,6 +3949,12 @@ function bootApp() {
   document.getElementById('btn-imggen-save').addEventListener('click', saveImgGenConfig);
   document.getElementById('btn-imggen-close').addEventListener('click', closeImgGenModal);
   imggenModal.addEventListener('click', function (e) { if (e.target === imggenModal) closeImgGenModal(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && imggenModal.classList.contains('is-open')) {
+      e.stopPropagation();
+      closeImgGenModal();
+    }
+  });
 
   // ==================== 事件绑定 ====================
   document.getElementById('btn-city-menu').addEventListener('click', function () {
@@ -3641,7 +4194,16 @@ function bootApp() {
         panoCustomHasDay: Boolean(state.panoCustom && state.panoCustom.dayImage),
         panoCustomHasNight: Boolean(state.panoCustom && state.panoCustom.nightImage),
         panoCustomProvider: state.panoCustom ? (state.panoCustom.provider || '') : '',
+        panoCustomTextModel: state.panoCustom ? (state.panoCustom.textModel || '') : '',
+        panoCustomResearchNote: state.panoCustom ? (state.panoCustom.researchNote || '') : '',
         imggenOpen: imggenModal.classList.contains('is-open'),
+        imggenActiveTab: imggenActiveTab,
+        imggenProvider: imggenDraftProvider,
+        bananaModelsCount: bananaFetchedModels.length,
+        textModelsCount: textFetchedModels.length,
+        textModelEnabled: Boolean(readImgGenConfig().textModel && readImgGenConfig().textModel.enabled),
+        textModelConfigured: Boolean(IMG_GEN && typeof IMG_GEN.isTextModelConfigured === 'function' && IMG_GEN.isTextModelConfigured()),
+        slotResearchedCount: Object.keys(state.slotResearched).length,
         hasDistrictLayer: Boolean(map.getLayer('shn-districts-line')),
         has3dLayer: Boolean(map.getLayer('building-3d')),
         styleLoaded: map.isStyleLoaded()
