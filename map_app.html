@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<!--SHN_EARTH_BOOT-->
+<title>万界神豪 · 都市地图 v1.0.0</title>
+<link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  :root {
+    --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  }
+
+  /* ==================== 双主题配色（精准复刻参考图：曜石鎏金 / 极简白昼） ==================== */
+  body[data-theme="obsidian"] {
+    --page-bg: #070b12;
+    --glass: rgba(15, 20, 29, 0.88);
+    --glass-strong: rgba(13, 18, 27, 0.95);
+    --surface-2: rgba(24, 31, 44, 0.90);
+    --border: rgba(226, 190, 118, 0.28);
+    --border-soft: rgba(255, 255, 255, 0.11);
+    --text: #f2f4f8;
+    --text-muted: #98a4b8;
+    --gold: #e6c278;
+    --gold-deep: #b88c3e;
+    --gold-ink: #17120a;
+    --gold-soft: rgba(230, 194, 120, 0.15);
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.54);
+    --cat-landmark: #e8c474;
+    --cat-leisure: #e2a255;
+    --cat-culture: #b097f5;
+    --cat-shopping: #ee8fb2;
+    --cat-business: #68c7b8;
+  }
+
+  body[data-theme="day"] {
+    --page-bg: #dce3ec;
+    --glass: rgba(255, 255, 255, 0.92);
+    --glass-strong: rgba(255, 255, 255, 0.97);
+    --surface-2: rgba(241, 245, 249, 0.94);
+    --border: rgba(180, 132, 42, 0.30);
+    --border-soft: rgba(15, 23, 42, 0.10);
+    --text: #162032;
+    --text-muted: #55657d;
+    --gold: #c28d2c;
+    --gold-deep: #966a1c;
+    --gold-ink: #ffffff;
+    --gold-soft: rgba(194, 141, 44, 0.13);
+    --shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    --cat-landmark: #b87a14;
+    --cat-leisure: #c26d18;
+    --cat-culture: #6d48d6;
+    --cat-shopping: #c43b6f;
+    --cat-business: #0f766e;
+  }
+
+  body {
+    background: var(--page-bg);
+    color: var(--text);
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  .app-shell {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; position: relative;
+    transition: max-width 0.22s ease;
+  }
+  body.is-narrow-sim .app-shell {
+    max-width: 460px;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  /* ==================== 主 WebGL 无极地球 + 矢量地图视口 ==================== */
+  .map-stage {
+    flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #0c1d38 0%, #060d1c 56%, #03060c 100%);
+  }
+  #map-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  /* 隐藏 MapLibre 默认控件边框杂乱，保持参考图极简感 */
+  .maplibregl-ctrl-bottom-left { left: 16px !important; bottom: 10px !important; }
+  .maplibregl-ctrl-scale {
+    background: transparent !important;
+    border: 1.5px solid var(--text-muted) !important;
+    border-top: none !important;
+    color: var(--text) !important;
+    font-size: 10.5px !important; font-weight: 600 !important;
+    padding: 0 5px 1px !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+  }
+  body[data-theme="day"] .maplibregl-ctrl-scale { text-shadow: 0 1px 2px rgba(255,255,255,0.9); }
+  .maplibregl-ctrl-attrib {
+    background: rgba(10, 14, 21, 0.56) !important;
+    color: rgba(226, 232, 240, 0.72) !important;
+    font-size: 10px !important; border-radius: 6px 0 0 0 !important;
+  }
+  .maplibregl-ctrl-attrib a { color: rgba(230, 194, 120, 0.85) !important; }
+  body[data-theme="day"] .maplibregl-ctrl-attrib { background: rgba(255,255,255,0.72) !important; color: #475569 !important; }
+  body[data-theme="day"] .maplibregl-ctrl-attrib a { color: #966a1c !important; }
+
+  /* ==================== 左上悬浮：城市切换 + 搜索框 + 分类胶囊（精准复刻参考图） ==================== */
+  .hud-tl {
+    position: absolute; top: 14px; left: 14px; z-index: 20;
+    display: flex; flex-direction: column; gap: 8px;
+    max-width: calc(100% - 28px); pointer-events: none;
+  }
+  .search-pill {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 6px;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 5px 8px; box-shadow: var(--shadow);
+    width: 318px; max-width: 100%; position: relative;
+  }
+  .city-trigger {
+    appearance: none; border: none; background: transparent; color: var(--text);
+    font-size: 13px; font-weight: 700; padding: 4px 8px 4px 5px;
+    border-right: 1px solid var(--border-soft); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: 0 0 auto;
+  }
+  .city-trigger:hover { color: var(--gold); }
+  .city-trigger svg { width: 15px; height: 15px; color: var(--gold); flex: 0 0 auto; }
+  .search-input-wrap {
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px;
+  }
+  .search-input-wrap svg { width: 14px; height: 14px; color: var(--text-muted); flex: 0 0 auto; }
+  .search-input {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    font-size: 12.5px; font-family: inherit; outline: none; padding: 4px 0;
+  }
+  .search-input::placeholder { color: var(--text-muted); }
+  .fav-toggle-btn {
+    appearance: none; border: none; background: transparent; color: var(--text-muted);
+    width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
+    display: grid; place-items: center; font-size: 15px; flex: 0 0 auto;
+  }
+  .fav-toggle-btn:hover, .fav-toggle-btn.is-on { color: var(--gold); background: var(--gold-soft); }
+
+  /* 分类筛选胶囊行 */
+  .cat-bar {
+    pointer-events: auto;
+    display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
+    overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 28px);
+  }
+  .cat-bar::-webkit-scrollbar { display: none; }
+  .cat-pill {
+    appearance: none; border: 1px solid var(--border-soft);
+    background: var(--glass); backdrop-filter: blur(12px);
+    color: var(--text); font-size: 12px; font-weight: 600;
+    padding: 5.5px 11px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: 0 0 auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22); transition: all 0.15s ease;
+  }
+  .cat-pill:hover { border-color: var(--gold); }
+  .cat-pill .cat-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .cat-pill.active {
+    background: var(--gold); color: var(--gold-ink); border-color: var(--gold);
+  }
+  .cat-pill.active .cat-dot { background: var(--gold-ink) !important; }
+
+  /* 城市/搜索/收藏悬浮下拉面板 */
+  .floating-popover {
+    pointer-events: auto; display: none;
+    background: var(--glass-strong); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: var(--shadow); width: 356px; max-width: calc(100vw - 28px);
+    max-height: 410px; overflow-y: auto; padding: 10px 12px;
+    flex-direction: column; gap: 10px;
+  }
+  .floating-popover.is-open { display: flex; }
+  .pop-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; font-weight: 700; color: var(--gold);
+  }
+  .pop-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pop-chip {
+    appearance: none; border: 1px solid var(--border-soft); background: var(--surface-2);
+    color: var(--text); font-size: 11.5px; font-weight: 600;
+    padding: 4px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .pop-chip:hover, .pop-chip.is-gold { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); }
+  .pop-list { display: flex; flex-direction: column; gap: 5px; }
+  .pop-row {
+    border: 1px solid var(--border-soft); background: var(--surface-2);
+    border-radius: 9px; padding: 7px 9px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .pop-row:hover { border-color: var(--gold); background: var(--gold-soft); }
+  .pop-row-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .pop-row-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .pop-badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--gold-soft); color: var(--gold); white-space: nowrap; }
+
+  /* ==================== 右上悬浮：曜石鎏金 / 极简白昼 双主题 + 地球仪返回 ==================== */
+  .hud-tr {
+    position: absolute; top: 14px; right: 14px; z-index: 20;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+    pointer-events: none;
+  }
+  .theme-pill-group {
+    pointer-events: auto;
+    display: inline-flex; align-items: center; gap: 3px;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 4px; box-shadow: var(--shadow);
+  }
+  .theme-btn {
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--text-muted); font-size: 12px; font-weight: 600;
+    padding: 5px 10px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .theme-btn:hover { color: var(--text); }
+  .theme-btn.active {
+    background: var(--gold-soft); border-color: var(--gold); color: var(--gold);
+  }
+  .mini-util-row {
+    pointer-events: auto; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .util-chip {
+    appearance: none; border: 1px solid var(--border-soft);
+    background: var(--glass); backdrop-filter: blur(12px);
+    color: var(--text-muted); font-size: 11px; font-weight: 600;
+    padding: 4.5px 9px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+  }
+  .util-chip:hover { color: var(--text); border-color: var(--gold); }
+  .util-chip.is-on { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+
+  /* 顶部居中状态提示条（太空地球仪提示 / 3D 俯瞰全景控制条） */
+  .hud-tc {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 19; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .stage-banner {
+    pointer-events: auto;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 13px; font-size: 11.5px; font-weight: 600; color: var(--text);
+    display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+    box-shadow: var(--shadow);
+  }
+  .stage-banner.is-hidden { display: none; }
+  .banner-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .banner-btn {
+    appearance: none; border: 1px solid var(--gold); background: var(--gold-soft); color: var(--gold);
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; cursor: pointer;
+  }
+  .banner-btn.is-solid { background: var(--gold); color: var(--gold-ink); }
+
+  /* ==================== 地图自定义区域/名城胶囊标志 ==================== */
+  .shn-marker {
+    display: inline-flex; flex-direction: column; align-items: center; cursor: pointer;
+    user-select: none; transform: translateY(-4px);
+  }
+  .shn-marker-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    background: rgba(14, 19, 28, 0.90); color: #f4eee0;
+    border: 1px solid rgba(230, 194, 120, 0.52);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  body[data-theme="day"] .shn-marker-pill {
+    background: rgba(255, 255, 255, 0.95); color: #1c2432;
+    border-color: rgba(194, 141, 44, 0.55); box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16);
+  }
+  .shn-marker:hover .shn-marker-pill { transform: scale(1.06); border-color: var(--gold); }
+  .shn-marker.is-selected .shn-marker-pill {
+    background: #ecc77a !important; color: #191309 !important; border-color: #fff3d1 !important;
+    box-shadow: 0 0 0 4px rgba(236, 199, 122, 0.28), 0 6px 20px rgba(0, 0, 0, 0.55) !important;
+    transform: scale(1.07);
+  }
+  .shn-marker-tag {
+    font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+    background: rgba(230, 194, 120, 0.22); color: var(--gold);
+  }
+  .shn-marker.is-selected .shn-marker-tag { background: rgba(25, 19, 9, 0.16); color: #191309; }
+  .shn-marker-stem {
+    width: 8px; height: 8px; border-radius: 50%; margin-top: 3px;
+    background: #ecc77a; border: 2px solid #ffffff;
+    box-shadow: 0 0 10px rgba(236, 199, 122, 0.85);
+  }
+  .shn-marker.is-globe-hub .shn-marker-pill { padding: 3px 8px; font-size: 11px; }
+  .shn-marker-tag.is-jump { cursor: pointer; border: 1px solid rgba(230, 194, 120, 0.45); transition: background 0.14s ease, color 0.14s ease; }
+  .shn-marker-tag.is-jump:hover { background: #ecc77a; color: #191309; border-color: #fff3d1; }
+
+  /* ==================== 地球仪 17 座 2.5D 城市细金引线标牌层 ==================== */
+  #globe-callout-layer {
+    position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: hidden;
+  }
+  #globe-callout-layer.is-hidden { display: none; }
+  #globe-callout-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
+  }
+  #globe-callout-nodes { position: absolute; inset: 0; pointer-events: none; }
+  .gc-dot {
+    pointer-events: auto; position: absolute; width: 8px; height: 8px; border-radius: 50%;
+    transform: translate(-50%, -50%); cursor: pointer;
+    background: #f2cf84; border: 1.5px solid #fff8e7;
+    box-shadow: 0 0 0 2.5px rgba(230, 194, 120, 0.28), 0 0 9px rgba(230, 194, 120, 0.82);
+    transition: transform 0.14s ease;
+  }
+  .gc-dot:hover { transform: translate(-50%, -50%) scale(1.32); }
+  .gc-dot.is-home {
+    width: 10px; height: 10px; background: #ffe299;
+    box-shadow: 0 0 0 4px rgba(236, 199, 122, 0.34), 0 0 14px rgba(236, 199, 122, 0.95);
+  }
+  .gc-pill {
+    pointer-events: auto; position: absolute; transform: translate(-50%, -50%);
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 3px 2px 7.5px; border-radius: 999px; white-space: nowrap;
+    background: rgba(12, 17, 26, 0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(230, 194, 120, 0.46);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.50);
+    transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+    z-index: 2;
+  }
+  body[data-theme="day"] .gc-pill {
+    background: rgba(255, 255, 255, 0.94); border-color: rgba(182, 130, 38, 0.52);
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16);
+  }
+  .gc-pill.is-home {
+    border-color: #ecc77a; z-index: 4;
+    box-shadow: 0 0 0 2px rgba(236, 199, 122, 0.24), 0 5px 16px rgba(0, 0, 0, 0.56);
+  }
+  .gc-pill.is-selected {
+    border-color: #fff2cc; z-index: 6;
+    box-shadow: 0 0 0 3px rgba(236, 199, 122, 0.36), 0 6px 18px rgba(0, 0, 0, 0.62);
+  }
+  .gc-pill:hover { z-index: 9; border-color: #f5d892; transform: translate(-50%, -50%) scale(1.05); }
+  .gc-name {
+    appearance: none; border: none; background: transparent; padding: 1px 2px;
+    color: #f4eee0; font-size: 11px; font-weight: 700; line-height: 1.2; cursor: pointer;
+  }
+  body[data-theme="day"] .gc-name { color: #1c2432; }
+  .gc-badge {
+    appearance: none; border: 1px solid rgba(230, 194, 120, 0.46);
+    background: rgba(230, 194, 120, 0.18); color: #f0ce84;
+    font-size: 9.5px; font-weight: 700; padding: 1.5px 5.5px; border-radius: 999px;
+    line-height: 1.15; cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+  }
+  body[data-theme="day"] .gc-badge { background: rgba(182, 130, 38, 0.14); color: #8c6014; border-color: rgba(182, 130, 38, 0.45); }
+  .gc-pill.is-home .gc-badge { background: #e6c278; color: #191309; border-color: #fff2cc; }
+  .gc-badge:hover { background: #ecc77a !important; color: #191309 !important; border-color: #fff3d1 !important; transform: scale(1.06); }
+  body.is-narrow-sim .gc-pill { padding: 1.5px 2.5px 1.5px 5.5px; gap: 3px; }
+  body.is-narrow-sim .gc-name { font-size: 10px; }
+  body.is-narrow-sim .gc-badge { font-size: 8.5px; padding: 1px 4px; }
+
+  /* ==================== 左下悬浮地点预览卡 + 可展开特化详情（复刻参考图左下卡） ==================== */
+  .preview-card {
+    position: absolute; left: 14px; bottom: 38px; z-index: 22;
+    width: 320px; max-width: calc(100% - 76px);
+    background: var(--glass-strong); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow); overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .preview-card.is-hidden { opacity: 0; pointer-events: none; transform: translateY(12px); }
+  .preview-main { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .preview-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .preview-eyebrow { font-size: 10.5px; font-weight: 600; color: var(--gold); display: flex; align-items: center; gap: 5px; }
+  .preview-title { font-family: var(--font-serif); font-size: 18px; font-weight: 700; margin-top: 3px; line-height: 1.25; }
+  .preview-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+  .preview-skyline {
+    width: 96px; height: 58px; flex: 0 0 96px; opacity: 0.92;
+  }
+  .preview-close {
+    position: absolute; top: 9px; right: 10px;
+    appearance: none; border: none; background: transparent; color: var(--text-muted);
+    font-size: 15px; cursor: pointer; width: 24px; height: 24px; border-radius: 6px;
+  }
+  .preview-close:hover { color: var(--text); background: var(--surface-2); }
+  .preview-meta-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .p-pill {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+    background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .p-pill.is-gold { background: var(--gold-soft); border-color: var(--border); color: var(--gold); }
+
+  .preview-actions {
+    display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px;
+    padding: 8px 12px 11px; border-top: 1px solid var(--border-soft);
+  }
+  .p-btn {
+    appearance: none; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text);
+    font-size: 11.5px; font-weight: 600; padding: 6px 9px; border-radius: 9px; cursor: pointer;
+    white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .p-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .p-btn.is-primary { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); font-weight: 700; }
+  .p-btn.is-primary:hover { filter: brightness(1.06); color: var(--gold-ink); }
+  .p-btn.is-fav { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+
+  /* 可展开的特化详情抽屉 */
+  .preview-drawer {
+    display: none; max-height: 290px; overflow-y: auto;
+    padding: 0 13px 12px; border-top: 1px solid var(--border-soft);
+    flex-direction: column; gap: 8px;
+  }
+  .preview-card.is-expanded .preview-drawer { display: flex; padding-top: 10px; }
+  .drawer-sec {
+    background: var(--surface-2); border: 1px solid var(--border-soft);
+    border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .drawer-sec.is-spec { border-color: var(--border); background: linear-gradient(135deg, var(--gold-soft), var(--surface-2)); }
+  .drawer-head { font-size: 11.5px; font-weight: 700; color: var(--gold); display: flex; justify-content: space-between; gap: 6px; }
+  .drawer-txt { font-size: 11.5px; line-height: 1.55; color: var(--text); margin: 0; }
+  .drawer-act-btn {
+    appearance: none; width: 100%; text-align: left;
+    border: 1px solid var(--border); background: var(--glass); color: var(--text);
+    font-size: 11.5px; font-weight: 600; padding: 6.5px 9px; border-radius: 8px;
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .drawer-act-btn:hover { border-color: var(--gold); background: var(--gold-soft); }
+
+  /* ==================== 右下缩放控制柱（精准复刻参考图右下 [+][-][⌖]） ==================== */
+  .hud-br {
+    position: absolute; right: 14px; bottom: 38px; z-index: 20;
+    display: flex; flex-direction: column; gap: 6px; align-items: center;
+  }
+  .zoom-stack {
+    display: flex; flex-direction: column;
+    background: var(--glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; box-shadow: var(--shadow);
+  }
+  .zoom-btn {
+    appearance: none; border: none; border-bottom: 1px solid var(--border-soft);
+    background: transparent; color: var(--text); width: 34px; height: 34px;
+    font-size: 15px; font-weight: 700; cursor: pointer; display: grid; place-items: center;
+  }
+  .zoom-btn:last-child { border-bottom: none; }
+  .zoom-btn:hover { background: var(--gold-soft); color: var(--gold); }
+  .zoom-btn.is-on { color: var(--gold); background: var(--gold-soft); }
+  .zoom-lvl {
+    font-size: 10px; font-weight: 700; color: var(--gold);
+    background: var(--glass); border: 1px solid var(--border-soft);
+    border-radius: 6px; padding: 2px 6px; font-variant-numeric: tabular-nums;
+  }
+
+  /* ==================== 全视口沉浸全景 / Nano Banana 3 2.5D 昼夜实景层 ==================== */
+  .pano-modal {
+    position: absolute; inset: 0; z-index: 40;
+    background: #080b12; display: none; flex-direction: column;
+    opacity: 0; transition: opacity 0.22s ease;
+  }
+  .pano-modal.is-open { display: flex; opacity: 1; }
+  .pano-stage {
+    flex: 1 1 auto; position: relative; overflow: hidden;
+    touch-action: none; user-select: none; cursor: grab;
+  }
+  .pano-stage.is-dragging { cursor: grabbing; }
+  .pano-camera { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  .pano-board { position: relative; width: 1600px; height: 900px; overflow: hidden; background: #0a0e16; }
+  .pano-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; display: block; }
+  .pano-night-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .pano-dusk {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: 0;
+    background: linear-gradient(155deg, rgba(255, 146, 72, 0.52) 0%, rgba(180, 83, 128, 0.34) 55%, rgba(20, 32, 68, 0.50) 100%);
+  }
+  .pano-split-line {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: #e6c278;
+    box-shadow: 0 0 12px rgba(0,0,0,0.8); pointer-events: none; z-index: 12; display: none;
+  }
+  .pano-split-line::after {
+    content: "昼 ⇄ 夜"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: #10151f; color: #e6c278; border: 1px solid #e6c278;
+    border-radius: 999px; font-size: 11px; font-weight: 700; padding: 3px 9px; white-space: nowrap;
+  }
+  .pano-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  .pano-pins { position: absolute; inset: 0; pointer-events: none; z-index: 9; }
+  .pano-pin {
+    position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer;
+  }
+  .pano-pin-label {
+    background: rgba(14, 19, 28, 0.92); color: #f6efe0;
+    border: 1px solid rgba(230, 194, 120, 0.5); border-radius: 8px;
+    padding: 3.5px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); display: inline-flex; align-items: center; gap: 5px;
+  }
+  .pano-pin.is-sel .pano-pin-label { background: #ecc77a; color: #191309; border-color: #fff3d1; }
+
+  .pano-topbar {
+    position: absolute; top: 14px; left: 14px; right: 14px; z-index: 18;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; pointer-events: none;
+  }
+  .pano-crumb {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    background: rgba(13, 18, 27, 0.92); backdrop-filter: blur(12px);
+    border: 1px solid rgba(230, 194, 120, 0.34); border-radius: 12px;
+    padding: 6px 12px; color: #f2f4f8; font-size: 12.5px; font-weight: 700;
+  }
+  .pano-close-btn {
+    pointer-events: auto; appearance: none; border: 1px solid #e6c278;
+    background: #e6c278; color: #17120a; font-size: 12px; font-weight: 700;
+    padding: 7px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  .pano-bottom-bar {
+    position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 18;
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px;
+    pointer-events: none;
+  }
+  .pano-time-box {
+    pointer-events: auto; background: rgba(13, 18, 27, 0.92); backdrop-filter: blur(12px);
+    border: 1px solid rgba(230, 194, 120, 0.30); border-radius: 12px;
+    padding: 8px 11px; color: #f2f4f8; min-width: 260px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .pano-time-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+  .pano-mini-btn {
+    appearance: none; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06);
+    color: #cbd5e1; font-size: 10.5px; font-weight: 600; padding: 2.5px 7px; border-radius: 6px; cursor: pointer;
+  }
+  .pano-mini-btn.active { border-color: #e6c278; background: rgba(230,194,120,0.20); color: #e6c278; }
+  .pano-poi-card {
+    pointer-events: auto; background: rgba(13, 18, 27, 0.92); backdrop-filter: blur(12px);
+    border: 1px solid rgba(230, 194, 120, 0.34); border-radius: 12px;
+    padding: 10px 13px; color: #f2f4f8; max-width: 390px; display: flex; flex-direction: column; gap: 6px;
+  }
+
+  /* ==================== 底部极简模拟酒馆预填条 ==================== */
+  .sim-bar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; background: var(--glass-strong); border-top: 1px solid var(--border);
+    z-index: 35;
+  }
+  .sim-input {
+    flex: 1 1 auto; min-width: 0; border-radius: 9px; border: 1px solid var(--border-soft);
+    background: var(--surface-2); color: var(--text); padding: 6px 10px;
+    font-size: 12px; font-family: inherit; outline: none;
+  }
+  .sim-input:focus { border-color: var(--gold); }
+  .sim-toast { font-size: 11px; color: var(--gold); font-weight: 600; white-space: nowrap; }
+
+  /* 460px 酒馆窄屏自适应 */
+  body.is-narrow-sim .hud-tl { top: 10px; left: 10px; max-width: calc(100% - 20px); }
+  body.is-narrow-sim .search-pill { width: 100%; }
+  body.is-narrow-sim .hud-tr { top: 96px; right: 10px; }
+  body.is-narrow-sim .hud-tc { top: auto; bottom: 162px; }
+  body.is-narrow-sim .preview-card { left: 10px; bottom: 40px; width: calc(100% - 62px); }
+  body.is-narrow-sim .preview-skyline { display: none; }
+  body.is-narrow-sim .hud-br { right: 8px; bottom: 40px; }
+  body.is-narrow-sim .sim-toast { display: none; }
+
+  body.is-st-embed .sim-bar { display: none !important; }
+  body.is-st-embed .preview-card { bottom: 18px; }
+  body.is-st-embed .hud-br { bottom: 18px; }
+  body.is-st-embed .maplibregl-ctrl-bottom-left { bottom: 14px !important; }
+  .exit-fs-btn {
+    appearance: none; border: 1px solid rgba(230, 194, 120, 0.72);
+    background: linear-gradient(135deg, rgba(230, 194, 120, 0.24), rgba(14, 19, 28, 0.92));
+    color: #ffe3a3; font-size: 12px; font-weight: 700;
+    padding: 5.5px 12px; border-radius: 10px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+  }
+  .exit-fs-btn:hover { background: #e6c278; color: #191309; transform: translateY(-1px); }
+  body[data-theme="day"] .exit-fs-btn {
+    background: rgba(255, 255, 255, 0.95); color: #7c520d; border-color: rgba(182, 130, 38, 0.65);
+  }
+  body[data-theme="day"] .exit-fs-btn:hover { background: #b68226; color: #ffffff; }
+  .drawer-sec.is-live-own { border-color: rgba(230, 194, 120, 0.58); background: linear-gradient(135deg, rgba(230,194,120,0.16), var(--surface-2)); }
+  .drawer-sec.is-live-npc { border-color: rgba(96, 165, 250, 0.46); background: linear-gradient(135deg, rgba(96,165,250,0.13), var(--surface-2)); }
+  .live-loc-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #7dd3fc; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+  }
+  body[data-theme="day"] .live-loc-chip { background: rgba(2, 132, 199, 0.12); color: #0369a1; border-color: rgba(2, 132, 199, 0.4); }
+  .gc-pill.is-player-here {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.32), 0 6px 18px rgba(0, 0, 0, 0.6) !important;
+  }
+  .gc-dot.is-player-here {
+    background: #38bdf8 !important; border-color: #e0f2fe !important;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.42), 0 0 14px rgba(56, 189, 248, 0.95) !important;
+  }
+
+</style>
+</head>
+<body data-theme="obsidian">
+
+<div class="app-shell">
+  <main class="map-stage" id="map-stage">
+    <div id="map-canvas" aria-label="真实3D地球仪与无极放大全球中文矢量地图"></div>
+    <div id="globe-callout-layer" aria-label="地球仪 2.5D 城市标牌层">
+      <svg id="globe-callout-svg" aria-hidden="true"></svg>
+      <div id="globe-callout-nodes"></div>
+    </div>
+
+    <!-- 左上：城市快切 + 搜索 + 收藏 + 分类胶囊 -->
+    <div class="hud-tl">
+      <div class="search-pill">
+        <button type="button" class="city-trigger" id="btn-city-menu" title="切换国家、名城或返回地球仪">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V9l4-2v14M13 21V5l6 3v13M9 13h4"/></svg>
+          <span id="active-city-label">地球仪</span>
+        </button>
+        <div class="search-input-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+          <input type="search" class="search-input" id="global-search" placeholder="搜索全球地标、城市、商圈..." autocomplete="off" />
+        </div>
+        <button type="button" class="fav-toggle-btn" id="btn-fav-menu" title="收藏夹">☆</button>
+      </div>
+
+      <div class="cat-bar" id="cat-bar" role="tablist" aria-label="地点分类筛选">
+        <button type="button" class="cat-pill active" data-cat="all">全部</button>
+        <button type="button" class="cat-pill" data-cat="landmark"><span class="cat-dot" style="background:var(--cat-landmark)"></span>地标</button>
+        <button type="button" class="cat-pill" data-cat="leisure"><span class="cat-dot" style="background:var(--cat-leisure)"></span>休闲</button>
+        <button type="button" class="cat-pill" data-cat="culture"><span class="cat-dot" style="background:var(--cat-culture)"></span>文化</button>
+        <button type="button" class="cat-pill" data-cat="shopping"><span class="cat-dot" style="background:var(--cat-shopping)"></span>购物</button>
+        <button type="button" class="cat-pill" data-cat="business"><span class="cat-dot" style="background:var(--cat-business)"></span>商务</button>
+      </div>
+
+      <!-- 城市 / 搜索 / 收藏 悬浮弹层 -->
+      <div class="floating-popover" id="popover-panel"></div>
+    </div>
+
+    <!-- 顶部居中：太空地球仪状态 / 连接诊断 -->
+    <div class="hud-tc">
+      <div class="stage-banner" id="stage-banner">
+        <span class="banner-dot"></span>
+        <span id="banner-text">真实 3D 地球仪 · 滚轮无极放大进入全球统一中文地图</span>
+      </div>
+      <div class="stage-banner is-hidden" id="diag-banner" style="border-color:rgba(248,113,113,0.55);color:#fecaca;font-size:11px;max-width:760px;white-space:normal;text-align:center;line-height:1.45;"></div>
+    </div>
+
+    <!-- 右上：曜石鎏金 / 极简白昼 双主题 + 辅助快捷 -->
+    <div class="hud-tr">
+      <div style="display:flex;align-items:center;gap:6px;pointer-events:auto;">
+        <div class="theme-pill-group" role="group" aria-label="地图主题切换">
+          <button type="button" class="theme-btn active" data-theme-set="obsidian">☾ 曜石鎏金</button>
+          <button type="button" class="theme-btn" data-theme-set="day">☀ 极简白昼</button>
+        </div>
+        <button type="button" class="exit-fs-btn" id="btn-exit-fullscreen" style="display:none;" title="退出全屏地图返回酒馆（快捷键 ESC）">✕ 退出全屏</button>
+      </div>
+      <div class="mini-util-row">
+        <button type="button" class="util-chip is-on" id="btn-to-globe">🌍 地球仪</button>
+        <button type="button" class="util-chip is-on" id="btn-pure-zh" title="开启后隐藏无中文译名的英文/外文杂标">中 纯中文</button>
+        <button type="button" class="util-chip" id="btn-sat-lock">🛰 卫星底图</button>
+        <button type="button" class="util-chip" id="btn-amap-fallback" title="国内直连 OpenFreeMap 较慢时开启高德中文路网兜底">📡 国内兜底</button>
+        <button type="button" class="util-chip" id="btn-narrow">宽屏</button>
+      </div>
+    </div>
+
+    <!-- 左下：地点预览与都市特化浮卡（复刻参考图左下卡） -->
+    <section class="preview-card is-hidden" id="preview-card" aria-label="地点预览与特化详情">
+      <button type="button" class="preview-close" id="btn-close-preview" aria-label="关闭预览">×</button>
+      <div class="preview-main" id="preview-main"></div>
+      <div class="preview-actions" id="preview-actions"></div>
+      <div class="preview-drawer" id="preview-drawer"></div>
+    </section>
+
+    <!-- 右下：极简缩放 / 定位栈（复刻参考图右下 [+][-][⌖]） -->
+    <div class="hud-br">
+      <div class="zoom-lvl" id="zoom-lvl">Z1.7</div>
+      <div class="zoom-stack">
+        <button type="button" class="zoom-btn" id="btn-zoom-in" aria-label="放大">+</button>
+        <button type="button" class="zoom-btn" id="btn-zoom-out" aria-label="缩小">−</button>
+        <button type="button" class="zoom-btn" id="btn-locate-home" title="回到上海外滩">⌖</button>
+      </div>
+    </div>
+
+    <!-- 全视口沉浸全景层（全部统一为 Nano Banana 3 2.5D 昼夜实景画板） -->
+    <div class="pano-modal" id="pano-modal" aria-label="区域 2.5D Banana 实景">
+      <div class="pano-topbar">
+        <div class="pano-crumb" id="pano-crumb"></div>
+        <button type="button" class="pano-close-btn" id="btn-close-pano">✕ 返回无极地球地图</button>
+      </div>
+      <div class="pano-stage" id="pano-stage">
+        <div class="pano-camera" id="pano-camera">
+          <div class="pano-board" id="pano-board"></div>
+        </div>
+      </div>
+      <div class="pano-bottom-bar" id="pano-bottom-bar">
+        <div class="pano-poi-card" id="pano-poi-card"></div>
+        <div class="pano-time-box" id="pano-time-box">
+          <div class="pano-time-row">
+            <span>昼夜光影 · <strong id="pano-time-readout" style="color:#e6c278;">21:30 璀璨夜色</strong></span>
+            <div style="display:flex;gap:3px;">
+              <button type="button" class="pano-mini-btn" data-phour="7.5">晨</button>
+              <button type="button" class="pano-mini-btn" data-phour="14">昼</button>
+              <button type="button" class="pano-mini-btn" data-phour="18.2">暮</button>
+              <button type="button" class="pano-mini-btn active" data-phour="21.5">夜</button>
+              <button type="button" class="pano-mini-btn" id="btn-pano-split">拉帘</button>
+            </div>
+          </div>
+          <input type="range" id="pano-slider" min="6" max="24" step="0.1" value="21.5" style="width:100%;accent-color:#e6c278;" />
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 极简模拟酒馆预填条 -->
+  <footer class="sim-bar">
+    <input type="text" class="sim-input" id="sim-input" placeholder="点击地图地标或全景里的「前往 / 特化行动」，行动句将预填在此（绝不自动发送）..." />
+    <span class="sim-toast" id="sim-toast"></span>
+    <button type="button" class="util-chip" id="btn-clear-sim">清空</button>
+  </footer>
+</div>
+
+<script>
+// 双镜像容灾加载：依次加载 5 份本地/云端数据模块 + MapLibre GL JS v5（gcore 主镜像 + testingcf 备镜像）
+(function loadAllAndBoot() {
+  if (window.__SHN_EARTH_EMBED__) document.body.classList.add('is-st-embed');
+  var assetBases = (Array.isArray(window.__SHN_EARTH_MIRRORS__) && window.__SHN_EARTH_MIRRORS__.length)
+    ? window.__SHN_EARTH_MIRRORS__.slice()
+    : [window.__SHN_EARTH_BASE__ || './'];
+  window.__SHN_ACTIVE_BASE__ = assetBases[0];
+  window.__SHN_RESOLVE_ASSET__ = function (relPath, mirrorIdx) {
+    var clean = String(relPath || '').replace(/^\.\//, '');
+    if (/^https?:\/\//i.test(clean)) return clean;
+    var idx = typeof mirrorIdx === 'number' ? mirrorIdx : 0;
+    var base = assetBases[Math.min(idx, assetBases.length - 1)] || './';
+    return base + clean;
+  };
+  window.__SHN_IMG_FALLBACK__ = function (imgEl, relPath) {
+    var tried = Number(imgEl.getAttribute('data-fb-idx') || '0') + 1;
+    if (tried < assetBases.length) {
+      imgEl.setAttribute('data-fb-idx', String(tried));
+      imgEl.src = window.__SHN_RESOLVE_ASSET__(relPath, tried);
+    }
+  };
+
+  function loadScriptWithMirrors(relOrUrls) {
+    return new Promise(function (resolve, reject) {
+      var urls = Array.isArray(relOrUrls)
+        ? relOrUrls
+        : assetBases.map(function (b) { return b + relOrUrls; });
+      function next(i) {
+        if (i >= urls.length) { reject(new Error('All mirrors failed: ' + urls[0])); return; }
+        var s = document.createElement('script');
+        s.src = urls[i];
+        s.onload = function () { resolve(urls[i]); };
+        s.onerror = function () { next(i + 1); };
+        document.head.appendChild(s);
+      }
+      next(0);
+    });
+  }
+
+  var dataFiles = [
+    'data/world_globe_geo.js',
+    'data/world_atlas_data.js',
+    'data/modern_4level_data.js',
+    'data/global_25d_scenes.js',
+    'data/obsidian_vector_styles.js'
+  ];
+  var mapLibreUrls = [
+    'https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js',
+    'https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js'
+  ];
+
+  Promise.all(dataFiles.map(loadScriptWithMirrors).concat([loadScriptWithMirrors(mapLibreUrls)]))
+    .then(function () { bootApp(); })
+    .catch(function (err) {
+      document.getElementById('map-canvas').innerHTML =
+        '<div style="padding:36px;color:#e6c278;font-size:14px;line-height:1.7;">都市地图云端模块加载失败（' +
+        String(err && err.message || '网络异常') + '）。请检查网络或切换代理后重试。</div>';
+      try { if (window.__SHN_EARTH_EMBED__) window.parent.postMessage({ type: 'shn-earth-map-frame-ready' }, '*'); } catch (_e) {}
+    });
+})();
+
+function bootApp() {
+  'use strict';
+
+  var WORLD = window.__SHN_WORLD_ATLAS_DATA__;
+  var DATA_25D = window.__SHN_MODERN_4LEVEL_DATA__;
+  var GLOBAL_25D = window.__SHN_GLOBAL_25D__;
+  var STYLES = window.__SHN_OBSIDIAN_STYLES__;
+  if (!WORLD || !DATA_25D || !GLOBAL_25D || !STYLES || !window.maplibregl) return;
+
+  function get25dTarget(p) {
+    return GLOBAL_25D.resolve25dForPlace(p);
+  }
+  function get25dScene(mode, scopeId) {
+    if (mode === 'G25D') return GLOBAL_25D.SCENES[scopeId] || null;
+    if (mode === 'L3') return DATA_25D.L3[scopeId] || null;
+    return DATA_25D.L4[scopeId] || null;
+  }
+
+  var COUNTRIES = WORLD.COUNTRIES;
+  var CITIES = WORLD.CITIES;
+  var PLACES = WORLD.PLACES;
+  var COUNTRY_MAP = {};
+  COUNTRIES.forEach(function (c) { COUNTRY_MAP[c.code] = c; });
+
+  // 为 71 处精选地点补齐分类标签，方便与左上角五大胶囊联动筛选
+  function inferPlaceCat(p) {
+    var txt = (p.name + ' ' + p.zone + ' ' + (p.summary || '')).toLowerCase();
+    if (/博物|画廊|卢浮宫|艺术|拍卖|佳士得|苏富比|四合院|古堡|茶屋|料亭/.test(txt)) return 'culture';
+    if (/恒隆|高定|高珠|旗舰|蒙田|第五大道|萨维尔|买手|名品|哈罗德|潮牌|乌节/.test(txt)) return 'shopping';
+    if (/金融|资本|投行|私行|家办|华尔街|difc|主权|航站楼|fbo|金库|汝矣岛/.test(txt)) return 'business';
+    if (/游艇|公园|海滩|雪山|高尔夫|马会|庄园|直升机|帆船|科莫湖|济州|三亚|棕榈/.test(txt)) return 'leisure';
+    return 'landmark';
+  }
+  PLACES.forEach(function (p) { if (!p.uiCat) p.uiCat = inferPlaceCat(p); });
+
+  var PLAYER_POS = { lon: 121.4882, lat: 31.2378 };
+
+  // 嵌入酒馆模式：显示顶层「✕ 退出全屏」并隐藏预览专用的 460px 窄屏模拟开关
+  var btnExitFs = document.getElementById('btn-exit-fullscreen');
+  if (window.__SHN_EARTH_EMBED__) {
+    if (btnExitFs) {
+      btnExitFs.style.display = 'inline-flex';
+      btnExitFs.addEventListener('click', function () {
+        try { window.parent.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e) {}
+      });
+    }
+    var btnNarrowTmp = document.getElementById('btn-narrow');
+    if (btnNarrowTmp) btnNarrowTmp.style.display = 'none';
+  }
+
+  // ==================== SC[1] 实时存档只读聚合引擎（当前位置 / 名下资产 / 熟人所在） ====================
+  function matchCityAndPlace(rawText) {
+    var txt = String(rawText || '').trim();
+    if (!txt || /^(未知|暂无|无|--|—|探测中)/.test(txt)) return null;
+    var bestPlace = null, bestScore = 0;
+    PLACES.forEach(function (p) {
+      var cityObj = CITIES[p.cityId];
+      var tokens = [p.name.split('·')[0].trim(), (p.zone || '').split('·').pop().trim()].filter(function (k) { return k && k.length >= 2; });
+      tokens.forEach(function (tok) {
+        if (txt.indexOf(tok) !== -1 && tok.length > bestScore) { bestScore = tok.length; bestPlace = p; }
+      });
+      if (cityObj && cityObj.name && txt.indexOf(cityObj.name) !== -1 && cityObj.name.length > bestScore) {
+        bestScore = cityObj.name.length;
+        bestPlace = PLACES.find(function (x) { return x.cityId === cityObj.id && x.isHub; }) || p;
+      }
+    });
+    if (bestPlace) return { cityId: bestPlace.cityId, placeId: bestPlace.id, lon: bestPlace.lon, lat: bestPlace.lat };
+    // 兜底按城市名匹配
+    var cityIds = Object.keys(CITIES);
+    for (var i = 0; i < cityIds.length; i++) {
+      var c = CITIES[cityIds[i]];
+      if (c && c.name && txt.indexOf(c.name) !== -1) {
+        var hub = PLACES.find(function (x) { return x.cityId === c.id && x.isHub; }) || PLACES.find(function (x) { return x.cityId === c.id; });
+        return { cityId: c.id, placeId: hub ? hub.id : null, lon: c.lon, lat: c.lat };
+      }
+    }
+    return null;
+  }
+
+  function formatMoneyCompact(val) {
+    var n = Number(val);
+    if (!isFinite(n) || n <= 0) return '';
+    if (n >= 1e8) return (n / 1e8).toFixed(2).replace(/\.00$/, '') + ' 亿';
+    if (n >= 1e4) return (n / 1e4).toFixed(1).replace(/\.0$/, '') + ' 万';
+    return Math.round(n) + ' 元';
+  }
+
+  function ingestHostSync(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.theme && (msg.theme === 'day' || msg.theme === 'obsidian') && msg.theme !== state.theme) {
+      state.theme = msg.theme;
+      applyThemeAndLayers(true);
+    }
+    var stat = (msg.stat && typeof msg.stat === 'object') ? msg.stat : null;
+    var user = (stat && stat.user && typeof stat.user === 'object') ? stat.user : {};
+    var locText = String(msg.locText || user.位置 || user.location || '').trim();
+    state.liveLocText = locText;
+
+    var locMatch = matchCityAndPlace(locText);
+    state.livePlayerCityId = locMatch ? locMatch.cityId : null;
+    state.livePlayerPlaceId = locMatch ? locMatch.placeId : null;
+    if (locMatch) {
+      PLAYER_POS.lon = locMatch.lon;
+      PLAYER_POS.lat = locMatch.lat;
+    }
+
+    // 1) 只读聚合名下资产
+    var assetsByCity = {};
+    var assetCount = 0;
+    var ownAssets = (user.名下资产 && typeof user.名下资产 === 'object') ? user.名下资产 : {};
+    Object.keys(ownAssets).forEach(function (aName) {
+      var a = ownAssets[aName];
+      if (!a || typeof a !== 'object') return;
+      var hay = [aName, a.位置, a.描述, a.类型].filter(Boolean).join(' ');
+      var m = matchCityAndPlace(hay);
+      var cid = m ? m.cityId : null;
+      if (!cid) return;
+      if (!assetsByCity[cid]) assetsByCity[cid] = [];
+      assetsByCity[cid].push({
+        name: aName,
+        type: String(a.类型 || '资产'),
+        valText: formatMoneyCompact(a.估值),
+        ratio: a.持有比例 != null ? (a.持有比例 + '%') : '',
+        loc: String(a.位置 || '')
+      });
+      assetCount++;
+    });
+    state.liveAssetsByCity = assetsByCity;
+    state.liveAllAssetsCount = assetCount;
+
+    // 2) 只读聚合熟人/在场互动角色
+    var npcsByCity = {};
+    var npcSeen = {};
+    var npcCount = 0;
+    function pushNpc(name, info, isPresent) {
+      if (!name || !info || typeof info !== 'object') return;
+      var hay = [info.当前位置, info.位置, info.所在地点, info.住址, info.所在地, info.背景].filter(Boolean).join(' ');
+      var m = matchCityAndPlace(hay);
+      var cid = m ? m.cityId : (isPresent && state.livePlayerCityId ? state.livePlayerCityId : null);
+      if (!cid) return;
+      var key = cid + '::' + name;
+      if (npcSeen[key]) return;
+      npcSeen[key] = true;
+      if (!npcsByCity[cid]) npcsByCity[cid] = [];
+      npcsByCity[cid].push({
+        name: name,
+        rel: String(info.与user的关系 || (isPresent ? '当前在场' : '熟人')),
+        aff: info.好感度 != null ? Number(info.好感度) : null,
+        present: Boolean(isPresent)
+      });
+      npcCount++;
+    }
+    var activeFem = (stat && stat.当前在场互动女性 && typeof stat.当前在场互动女性 === 'object') ? stat.当前在场互动女性 : {};
+    Object.keys(activeFem).forEach(function (k) { pushNpc(k, activeFem[k], true); });
+    var harem = (stat && stat.后宫状态 && typeof stat.后宫状态 === 'object') ? stat.后宫状态 : {};
+    Object.keys(harem).forEach(function (k) { pushNpc(k, harem[k], false); });
+    var femArch = (stat && stat.女性角色档案 && typeof stat.女性角色档案 === 'object') ? stat.女性角色档案 : {};
+    Object.keys(femArch).forEach(function (k) { pushNpc(k, femArch[k], false); });
+    state.liveNpcsByCity = npcsByCity;
+    state.liveAllNpcsCount = npcCount;
+
+    refreshMarkers();
+    if (state.selectedPlace) renderPreviewCard();
+    updateBanner();
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (ev.data && ev.data.type === 'shn-earth-map-sync') ingestHostSync(ev.data);
+  });
+  var state = {
+    theme: 'obsidian',     // 'obsidian' | 'day'
+    pureZh: true,          // 默认纯中文模式，彻底过滤英文/拼音杂标
+    satProvider: 'esri',   // 'esri' | 'amap' | 'google'
+    satFailCount: 0,
+    vecFailCount: 0,
+    diagMsg: '',
+    useAmapRoads: false,
+    liveLocText: '',
+    livePlayerCityId: null,
+    livePlayerPlaceId: null,
+    liveAssetsByCity: {},
+    liveNpcsByCity: {},
+    liveAllAssetsCount: 0,
+    liveAllNpcsCount: 0,
+    category: 'all',       // 'all' | 'landmark' | 'leisure' | 'culture' | 'shopping' | 'business'
+    forceSatellite: false,
+    narrow: false,
+    selectedPlace: null,   // curated place object OR synthetic native POI object
+    expandedDetail: false,
+    popoverMode: null,     // null | 'city' | 'search' | 'fav'
+    favorites: ['spot_bund', 'spot_lujiazui', 'jp_tyo_ginza', 'fr_par_vendome'],
+    hour: 21.5,
+    panoOpen: false,
+    panoMode: 'L4',
+    panoScopeId: 'bund',
+    panoPoiId: 'bund_rooftop_club',
+    panoSplit: false,
+    panoSplitPct: 50,
+    panoCam: { x: 0, y: 0, scale: 1, minScale: 0.25, maxScale: 3.4 }
+  };
+
+  var mapStage = document.getElementById('map-stage');
+  var activeCityLabel = document.getElementById('active-city-label');
+  var searchInput = document.getElementById('global-search');
+  var popoverPanel = document.getElementById('popover-panel');
+  var stageBanner = document.getElementById('stage-banner');
+  var diagBanner = document.getElementById('diag-banner');
+  var bannerText = document.getElementById('banner-text');
+  var previewCard = document.getElementById('preview-card');
+  var previewMain = document.getElementById('preview-main');
+  var previewActions = document.getElementById('preview-actions');
+  var previewDrawer = document.getElementById('preview-drawer');
+  var zoomLvlEl = document.getElementById('zoom-lvl');
+  var simInput = document.getElementById('sim-input');
+  var simToast = document.getElementById('sim-toast');
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function haversineKm(lon1, lat1, lon2, lat2) {
+    var rad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function formatEta(km) {
+    if (km < 0.25) return '当前所在 · ' + Math.round(km * 1000) + ' 米';
+    if (km <= 1.3) return '步行 ' + Math.max(3, Math.round(km / 0.075)) + ' 分钟 · ' + km.toFixed(1) + ' km';
+    if (km <= 80)  return '专车 ' + Math.max(5, Math.round(km / 0.42)) + ' 分钟 · ' + km.toFixed(1) + ' km';
+    if (km <= 900) return '高铁 ' + Math.max(1, (km / 280)).toFixed(1) + 'h · ' + Math.round(km) + ' km';
+    return '直飞约 ' + (km / 820).toFixed(1) + 'h · ' + Math.round(km).toLocaleString() + ' km';
+  }
+  function formatLocalClock(baseBjHour, tz) {
+    var utc = (baseBjHour - 8 + 24) % 24;
+    var lh = (utc + tz + 24) % 24;
+    var hh = Math.floor(lh), mm = Math.round((lh - hh) * 60) % 60;
+    var tag = lh >= 6 && lh < 11.5 ? '晨间' : (lh < 17 ? '午后' : (lh < 19.5 ? '日暮' : '夜景'));
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + tag;
+  }
+
+  function skylineSvg(cityId) {
+    // 复刻参考图左下卡片内的精致金色天际线线稿
+    if (cityId === 'paris') {
+      return '<svg class="preview-skyline" viewBox="0 0 110 64" fill="none" stroke="var(--gold)" stroke-width="1.25"><path d="M8 58h94" opacity=".45"/><path d="M55 6 L48 34 L38 58 M55 6 L62 34 L72 58 M45 38h20 M42 48h26 M48 58 Q55 46 62 58"/><rect x="14" y="34" width="16" height="24" opacity=".6"/><rect x="80" y="38" width="16" height="20" opacity=".6"/></svg>';
+    }
+    if (cityId === 'dubai') {
+      return '<svg class="preview-skyline" viewBox="0 0 110 64" fill="none" stroke="var(--gold)" stroke-width="1.25"><path d="M8 58h94" opacity=".45"/><path d="M55 4v54 M51 22v36 M59 26v32 M47 38v20 M63 40v18 M43 48v10 M67 48v10"/><path d="M22 58 Q22 30 34 26 L34 58" opacity=".7"/></svg>';
+    }
+    if (cityId === 'tokyo' || cityId === 'newyork') {
+      return '<svg class="preview-skyline" viewBox="0 0 110 64" fill="none" stroke="var(--gold)" stroke-width="1.25"><path d="M8 58h94" opacity=".45"/><rect x="18" y="28" width="14" height="30" opacity=".65"/><path d="M46 58V18l6-12 6 12v40"/><rect x="68" y="22" width="16" height="36" opacity=".75"/><rect x="88" y="34" width="10" height="24" opacity=".5"/></svg>';
+    }
+    // 默认上海东方明珠 + 三件套金色线稿（精准呼应参考图）
+    return '<svg class="preview-skyline" viewBox="0 0 110 64" fill="none" stroke="var(--gold)" stroke-width="1.25"><path d="M6 58h98" opacity=".45"/><path d="M36 6v14 M36 27v11 M36 47v11 M28 58l6-14 M44 58l-6-14"/><circle cx="36" cy="23.5" r="3.8"/><circle cx="36" cy="42.5" r="5.6"/><path d="M58 58V14l9 6v38" opacity=".75"/><path d="M74 58V18h10v40 M76 24h6" opacity=".7"/><path d="M14 58V34h10v24 M90 58V26l7 4v28" opacity=".55"/></svg>';
+  }
+
+  // ==================== 初始化 MapLibre GL JS v5 真实 3D 地球仪 ====================
+  var map = new maplibregl.Map({
+    container: 'map-canvas',
+    style: STYLES.buildStyle({ theme: state.theme, forceSatellite: state.forceSatellite, category: state.category, satProvider: state.satProvider, pureZh: state.pureZh, useAmapRoads: state.useAmapRoads }),
+    center: [108.5, 31.0],
+    zoom: 1.75,
+    pitch: 0,
+    bearing: 0,
+    maxPitch: 0,
+    minZoom: 1.15,
+    maxZoom: 18.5,
+    antialias: true,
+    localIdeographFontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+    attributionControl: true
+  });
+
+  var diagErrors = [];
+  function showDiag(msg) {
+    if (!diagBanner) return;
+    if (msg && diagErrors.indexOf(msg) < 0) diagErrors.push(msg);
+    if (!diagErrors.length) { diagBanner.classList.add('is-hidden'); return; }
+    var protoHint = location.protocol === 'file:'
+      ? '（当前为 file:// 本地打开，部分浏览器会拦截 Worker 跨域底图请求；请改用 http://127.0.0.1:18899/modern_globe_obsidian_preview.html 打开）'
+      : '';
+    diagBanner.textContent = '底图诊断 [' + location.protocol + ']：' + diagErrors.slice(-2).join(' ｜ ') + ' ' + protoHint;
+    diagBanner.classList.remove('is-hidden');
+  }
+
+  // 实时监控全部 MapLibre 错误（含 Worker、CORS、TileJSON、卫星源），绝不静默黑球或假离线
+  map.on('error', function (ev) {
+    var srcId = ev && ev.sourceId;
+    var errTxt = (ev && ev.error && (ev.error.message || ev.error.status || String(ev.error))) || '未知加载错误';
+    if (srcId === 'earth_sat') {
+      state.satFailCount++;
+      if (state.satFailCount >= 2 && state.satProvider === 'esri') {
+        state.satProvider = 'amap';
+        state.satFailCount = 0;
+        state.diagMsg = 'Esri 卫星源连接受阻，已自动切换高德直连卫星';
+        applyThemeAndLayers(true);
+        updateBanner();
+      } else if (state.satFailCount >= 2 && state.satProvider === 'amap') {
+        state.satProvider = 'google';
+        state.satFailCount = 0;
+        showDiag('Esri 与高德卫星均加载失败：' + errTxt);
+        applyThemeAndLayers(true);
+      } else if (state.satFailCount >= 2) {
+        showDiag('全部在线卫星源加载失败：' + errTxt);
+      }
+    } else if (srcId === 'openmaptiles') {
+      state.vecFailCount++;
+      if (state.vecFailCount >= 1 && !state.useAmapRoads) {
+        state.useAmapRoads = true;
+        var fbBtn = document.getElementById('btn-amap-fallback');
+        if (fbBtn) fbBtn.classList.add('is-on');
+        showDiag('海外 OpenFreeMap 矢量源连接超时，已自动切至高德中文路网兜底（可随时点右上角切回）');
+        applyThemeAndLayers(true);
+      }
+    } else {
+      showDiag((srcId ? srcId + ': ' : '') + errTxt);
+    }
+  });
+
+  // 启动时做一次轻量主线程连通性探测，若 file:// 或浏览器拦截网络则 3 秒内立刻明示具体原因
+  (function probeSources() {
+    var checks = [
+      ['OpenFreeMap', 'https://tiles.openfreemap.org/planet'],
+      ['Esri卫星', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/2/1/3'],
+      ['高德卫星', 'https://webst01.is.autonavi.com/appmaptile?style=6&x=3&y=1&z=2']
+    ];
+    checks.forEach(function (pair) {
+      var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var tm = ac ? setTimeout(function () { ac.abort(); }, 6500) : 0;
+      fetch(pair[1], { mode: 'cors', signal: ac ? ac.signal : undefined }).then(function (r) {
+        clearTimeout(tm);
+        if (!r.ok && pair[0] === 'OpenFreeMap' && !state.useAmapRoads) {
+          state.useAmapRoads = true;
+          var fbB = document.getElementById('btn-amap-fallback');
+          if (fbB) fbB.classList.add('is-on');
+          applyThemeAndLayers(true);
+        }
+      }).catch(function () {
+        clearTimeout(tm);
+        if (pair[0] === 'OpenFreeMap' && !state.useAmapRoads) {
+          state.useAmapRoads = true;
+          var fbB2 = document.getElementById('btn-amap-fallback');
+          if (fbB2) fbB2.classList.add('is-on');
+          applyThemeAndLayers(true);
+        }
+      });
+    });
+  })();
+
+  map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'bottom-left');
+
+  function installCustomOverlayLayers() {
+    STYLES.registerPoiIcons(map, state.theme);
+  }
+
+  var notifiedReady = false;
+  function notifyHostReady() {
+    if (notifiedReady) return;
+    notifiedReady = true;
+    try { if (window.__SHN_EARTH_EMBED__) window.parent.postMessage({ type: 'shn-earth-map-frame-ready' }, '*'); } catch (_e) {}
+  }
+  map.on('style.load', function () {
+    installCustomOverlayLayers();
+    refreshMarkers();
+    notifyHostReady();
+  });
+  setTimeout(notifyHostReady, 1800);
+
+  function stopAutoSpin() {}
+
+  // ==================== 动态区域标志与地球仪 17 城细金引线标牌（随无极缩放智能显隐） ====================
+  var activeMarkers = [];
+  var nativePinMarker = null;
+  var globeCalloutLayer = document.getElementById('globe-callout-layer');
+  var globeCalloutSvg = document.getElementById('globe-callout-svg');
+  var globeCalloutNodes = document.getElementById('globe-callout-nodes');
+  var globeMeta = { count: 0, overlaps: 0, cityIds: [] };
+  var globeRafId = 0;
+
+  // 密集城市群首选无交叉放射方向（宽屏 Z1.78 基准像素偏移；随缩放靠近 Z5.5 自动丝滑收回贴回原位）
+  var GLOBE_SEEDS = {
+    beijing:   [-12, -50],
+    seoul:     [26,  -56],
+    tokyo:     [72,  -22],
+    shanghai:  [78,  -4],
+    hangzhou:  [76,  28],
+    chengdu:   [-84, -26],
+    chongqing: [-76, 8],
+    guangzhou: [-82, 42],
+    macau:     [-76, 74],
+    shenzhen:  [80,  58],
+    hongkong:  [78,  88],
+    sanya:     [-24, 98],
+    singapore: [0,   30],
+    dubai:     [-16, -28],
+    london:    [-54, -28],
+    paris:     [54,  24],
+    newyork:   [0,   -28]
+  };
+
+  function getCityBadgeText(cityId) {
+    var list = GLOBAL_25D.CITY_SCENES && GLOBAL_25D.CITY_SCENES[cityId];
+    return list && list.length > 1 ? (list.length + '景') : '2.5D';
+  }
+
+  function clearGlobeCallouts() {
+    globeCalloutLayer.classList.add('is-hidden');
+    globeCalloutSvg.innerHTML = '';
+    globeCalloutNodes.innerHTML = '';
+    globeMeta = { count: 0, overlaps: 0, cityIds: [] };
+  }
+
+  function clearMarkers() {
+    activeMarkers.forEach(function (m) { m.remove(); });
+    activeMarkers = [];
+  }
+
+  function renderGlobeCallouts() {
+    var z = map.getZoom();
+    if (z >= 5.6) {
+      clearGlobeCallouts();
+      return;
+    }
+    globeCalloutLayer.classList.remove('is-hidden');
+    var stageRect = document.getElementById('map-stage').getBoundingClientRect();
+    var W = stageRect.width || 1440, H = stageRect.height || 900;
+    var isNarrow = state.narrow || W <= 520;
+    var center = map.getCenter();
+    var rad = Math.PI / 180;
+    var zoomSpread = Math.max(0.14, Math.min(1.0, (5.2 - z) / 2.6));
+    var seedScale = (isNarrow ? 0.62 : 1.0) * zoomSpread;
+
+    // 自动收集全部拥有 2.5D 实景图的城市枢纽（目前 17 座，后续新增自动纳管）
+    var hubs25d = PLACES.filter(function (p) { return p.isHub && Boolean(get25dTarget(p)); });
+    hubs25d.sort(function (a, b) {
+      var pa = a.cityId === 'shanghai' ? 100 : (CITIES[a.cityId] && CITIES[a.cityId].isMetropolis ? 60 : 30);
+      var pb = b.cityId === 'shanghai' ? 100 : (CITIES[b.cityId] && CITIES[b.cityId].isMetropolis ? 60 : 30);
+      return pb - pa;
+    });
+
+    var items = [];
+    hubs25d.forEach(function (p) {
+      var cosC = Math.sin(center.lat * rad) * Math.sin(p.lat * rad) +
+                 Math.cos(center.lat * rad) * Math.cos(p.lat * rad) * Math.cos((p.lon - center.lng) * rad);
+      if (cosC < 0.16) return;
+      var sp = map.project([p.lon, p.lat]);
+      if (!isFinite(sp.x) || !isFinite(sp.y)) return;
+      if (sp.x < 8 || sp.x > W - 8 || sp.y < 8 || sp.y > H - 8) return;
+
+      var cityObj = CITIES[p.cityId];
+      var nameTxt = cityObj ? cityObj.name : p.name;
+      var badgeTxt = getCityBadgeText(p.cityId);
+      var pw = isNarrow
+        ? Math.round(nameTxt.length * 10.5 + badgeTxt.length * 6.5 + 22)
+        : Math.round(nameTxt.length * 12 + badgeTxt.length * 7.5 + 28);
+      var ph = isNarrow ? 21 : 25;
+      var seed = GLOBE_SEEDS[p.cityId] || [0, -26];
+      var prio = p.cityId === 'shanghai' ? 100 : (cityObj && cityObj.isMetropolis ? 60 : 30);
+      items.push({
+        p: p, cityId: p.cityId, name: nameTxt, badge: badgeTxt, prio: prio,
+        ax: sp.x, ay: sp.y,
+        tx: sp.x + seed[0] * seedScale, ty: sp.y + seed[1] * seedScale,
+        lx: sp.x + seed[0] * seedScale, ly: sp.y + seed[1] * seedScale,
+        pw: pw, ph: ph
+      });
+    });
+
+    // HUD 安全避让区（绝不挡住左上搜索栏、顶部居中提示、右上主题键、底部操作条）
+    var minX = 12, maxX = W - 12, minY = 56, maxY = H - 36;
+    function clampItem(it) {
+      var hw = it.pw / 2, hh = it.ph / 2;
+      it.lx = Math.max(minX + hw, Math.min(maxX - hw, it.lx));
+      it.ly = Math.max(minY + hh, Math.min(maxY - hh, it.ly));
+      if (!isNarrow) {
+        if (it.lx - hw < 385 && it.ly - hh < 102) it.ly = Math.max(it.ly, 102 + hh);
+        if (it.lx + hw > W - 255 && it.ly - hh < 92) it.ly = Math.max(it.ly, 92 + hh);
+        if (it.lx + hw > W - 64 && it.ly + hh > H - 175) it.lx = Math.min(it.lx, W - 64 - hw);
+      } else {
+        if (it.ly - hh < 96) it.ly = 96 + hh;
+      }
+    }
+
+    // 26 轮 AABB 精确包围盒防碰撞迭代求解
+    var padX = isNarrow ? 5 : 8, padY = isNarrow ? 4 : 6;
+    for (var iter = 0; iter < 26; iter++) {
+      for (var i = 0; i < items.length; i++) {
+        var a = items[i];
+        // 轻微回拉力，保持贴近预设无交叉扇区
+        a.lx += (a.tx - a.lx) * 0.08;
+        a.ly += (a.ty - a.ly) * 0.08;
+        for (var j = i + 1; j < items.length; j++) {
+          var b = items[j];
+          var ox = (a.pw + b.pw) / 2 + padX - Math.abs(a.lx - b.lx);
+          var oy = (a.ph + b.ph) / 2 + padY - Math.abs(a.ly - b.ly);
+          if (ox > 0 && oy > 0) {
+            if (oy <= ox) {
+              var sy = (a.ly <= b.ly ? -1 : 1) * (oy * 0.54);
+              a.ly += sy; b.ly -= sy;
+            } else {
+              var sx = (a.lx <= b.lx ? -1 : 1) * (ox * 0.54);
+              a.lx += sx; b.lx -= sx;
+            }
+          }
+        }
+        clampItem(a);
+      }
+    }
+
+    // 窄屏紧凑模式：按优先级过滤极端挤压下仍残留碰撞的低优城市，保证零重叠零遮挡
+    var finalItems = items;
+    if (isNarrow) {
+      finalItems = [];
+      items.forEach(function (cand) {
+        var hits = finalItems.some(function (ex) {
+          return Math.abs(cand.lx - ex.lx) < (cand.pw + ex.pw) / 2 + 3 &&
+                 Math.abs(cand.ly - ex.ly) < (cand.ph + ex.ph) / 2 + 3;
+        });
+        if (!hits || cand.cityId === 'shanghai' || (state.selectedPlace && state.selectedPlace.id === cand.p.id)) {
+          finalItems.push(cand);
+        }
+      });
+    }
+
+    // 计算最终残留碰撞对数（供自动化校验实证零重叠）
+    var overlaps = 0;
+    for (var m = 0; m < finalItems.length; m++) {
+      for (var n = m + 1; n < finalItems.length; n++) {
+        var ia = finalItems[m], ib = finalItems[n];
+        if (Math.abs(ia.lx - ib.lx) < (ia.pw + ib.pw) / 2 - 1 &&
+            Math.abs(ia.ly - ib.ly) < (ia.ph + ib.ph) / 2 - 1) {
+          overlaps++;
+        }
+      }
+    }
+
+    // 渲染极细鎏金引线 SVG（自动截断于胶囊边缘，绝不穿透文字）
+    var svgParts = [];
+    var lineStroke = state.theme === 'day' ? 'rgba(176, 124, 34, 0.78)' : 'rgba(232, 198, 124, 0.72)';
+    var glowStroke = state.theme === 'day' ? 'rgba(176, 124, 34, 0.16)' : 'rgba(232, 198, 124, 0.18)';
+    finalItems.forEach(function (it) {
+      var dx = it.lx - it.ax, dy = it.ly - it.ay;
+      var dist = Math.hypot(dx, dy);
+      if (dist > 13) {
+        var hw = it.pw / 2 + 2, hh = it.ph / 2 + 2;
+        var tScale = Math.min(hw / Math.max(0.001, Math.abs(dx)), hh / Math.max(0.001, Math.abs(dy)));
+        var ex = it.lx - dx * Math.min(1, tScale);
+        var ey = it.ly - dy * Math.min(1, tScale);
+        svgParts.push(
+          '<line x1="' + it.ax.toFixed(1) + '" y1="' + it.ay.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) + '" stroke="' + glowStroke + '" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<line x1="' + it.ax.toFixed(1) + '" y1="' + it.ay.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) + '" stroke="' + lineStroke + '" stroke-width="1.15" stroke-linecap="round"/>'
+        );
+      }
+    });
+    globeCalloutSvg.innerHTML = svgParts.join('');
+
+    // 渲染真实地表锚点金点 + 双热区城市胶囊（点城名飞街道 / 点角标直进 2.5D 画板）
+    var frag = document.createDocumentFragment();
+    finalItems.forEach(function (it) {
+      var isHome = it.cityId === 'shanghai';
+      var isSel = state.selectedPlace && state.selectedPlace.id === it.p.id;
+
+      var isHere = state.livePlayerCityId && it.cityId === state.livePlayerCityId;
+      var dot = document.createElement('div');
+      dot.className = 'gc-dot' + (isHome ? ' is-home' : '') + (isHere ? ' is-player-here' : '');
+      dot.style.left = it.ax.toFixed(1) + 'px';
+      dot.style.top = it.ay.toFixed(1) + 'px';
+      dot.title = it.name + ' · 点击无极飞入街道';
+      dot.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        stopAutoSpin();
+        selectPlace(it.p, false);
+        flyToPlace(it.p, 14.6);
+      });
+      frag.appendChild(dot);
+
+      var pill = document.createElement('div');
+      pill.className = 'gc-pill' + (isHome ? ' is-home' : '') + (isSel ? ' is-selected' : '') + (isHere ? ' is-player-here' : '');
+      pill.setAttribute('data-gc-city', it.cityId);
+      pill.style.left = it.lx.toFixed(1) + 'px';
+      pill.style.top = it.ly.toFixed(1) + 'px';
+      pill.innerHTML =
+        '<button type="button" class="gc-name" data-gc-fly="' + escHtml(it.cityId) + '" title="点击无极俯冲至' + escHtml(it.name) + '纯中文街道">' + escHtml(it.name) + '</button>' +
+        '<button type="button" class="gc-badge" data-gc-25d="' + escHtml(it.cityId) + '" title="跳过街道，一键直进' + escHtml(it.name) + ' 2.5D 昼夜实景画板">' + escHtml(it.badge) + '</button>';
+
+      pill.querySelector('.gc-name').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        stopAutoSpin();
+        selectPlace(it.p, false);
+        flyToPlace(it.p, 14.6);
+      });
+      pill.querySelector('.gc-badge').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        stopAutoSpin();
+        selectPlace(it.p, false);
+        enterPanoramaFor(it.p);
+      });
+      frag.appendChild(pill);
+    });
+    globeCalloutNodes.innerHTML = '';
+    globeCalloutNodes.appendChild(frag);
+    globeMeta = {
+      count: finalItems.length,
+      overlaps: overlaps,
+      cityIds: finalItems.map(function (it) { return it.cityId; })
+    };
+  }
+
+  function scheduleGlobeCallouts() {
+    if (globeRafId) return;
+    globeRafId = requestAnimationFrame(function () {
+      globeRafId = 0;
+      if (map.getZoom() < 5.6) renderGlobeCallouts();
+      else clearGlobeCallouts();
+    });
+  }
+
+  function findNearestCity(lon, lat, maxDeg) {
+    var best = null, bestD = maxDeg || 0.85;
+    Object.keys(CITIES).forEach(function (cid) {
+      var c = CITIES[cid];
+      var d = Math.hypot(c.lon - lon, c.lat - lat);
+      if (d < bestD) { bestD = d; best = c; }
+    });
+    return best;
+  }
+
+  function refreshMarkers() {
+    clearMarkers();
+    var z = map.getZoom();
+    var center = map.getCenter();
+    var nearCity = z >= 10.0 ? findNearestCity(center.lng, center.lat, 1.1) : null;
+
+    var list;
+    if (z < 5.6) {
+      // 真实地球仪层级：交由高清 SVG 细金引线标牌层展示全部 17 座 2.5D 城市（无重叠 + 双热区直进 2.5D）
+      renderGlobeCallouts();
+      list = [];
+    } else if (z < 10.4) {
+      clearGlobeCallouts();
+      // 国家/省域层级：展示全部 31 座都市枢纽
+      list = PLACES.filter(function (p) { return p.isHub; });
+    } else if (z >= 10.4) {
+      clearGlobeCallouts();
+      // 城内街道层级：展示当前城市及视口内邻近城市的全部精选区域标志（受左上分类胶囊筛选，支持深港珠澳跨城无缝漫游）
+      var vb = map.getBounds();
+      var wLng = vb.getWest() - 0.14, eLng = vb.getEast() + 0.14;
+      var sLat = vb.getSouth() - 0.10, nLat = vb.getNorth() + 0.10;
+      list = PLACES.filter(function (p) {
+        var inCity = nearCity && p.cityId === nearCity.id;
+        var inView = p.lon >= wLng && p.lon <= eLng && p.lat >= sLat && p.lat <= nLat;
+        if (!inCity && !inView) return false;
+        if (state.category !== 'all' && p.uiCat !== state.category) return false;
+        return true;
+      });
+    } else {
+      clearGlobeCallouts();
+      list = PLACES.filter(function (p) { return p.isHub; });
+    }
+
+    list.forEach(function (p) {
+      var cityObj = CITIES[p.cityId];
+      var isSel = state.selectedPlace && state.selectedPlace.id === p.id;
+      var el = document.createElement('div');
+      el.className = 'shn-marker' + (isSel ? ' is-selected' : '');
+      var labelTxt = z < 10.4 ? (cityObj ? cityObj.name : p.name) : p.name;
+      var hasReal25d = Boolean(get25dTarget(p));
+      var tagHtml = '';
+      if (z >= 10.4) {
+        tagHtml = hasReal25d ? '<span class="shn-marker-tag is-jump" title="直进 2.5D 实景画板">2.5D实景</span>' : '<span class="shn-marker-tag">2.5D待绘</span>';
+      } else if (hasReal25d) {
+        tagHtml = '<span class="shn-marker-tag is-jump" title="跳过街道，直进 2.5D 实景画板">' + escHtml(getCityBadgeText(p.cityId)) + '</span>';
+      }
+      el.innerHTML =
+        '<div class="shn-marker-pill"><span>' + escHtml(labelTxt) + '</span>' + tagHtml + '</div>' +
+        '<div class="shn-marker-stem"></div>';
+
+      var jumpTag = el.querySelector('.shn-marker-tag.is-jump');
+      if (jumpTag) {
+        jumpTag.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          stopAutoSpin();
+          selectPlace(p, false);
+          enterPanoramaFor(p);
+        });
+      }
+
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        stopAutoSpin();
+        var wasSel = state.selectedPlace && state.selectedPlace.id === p.id;
+        selectPlace(p, false);
+        if (map.getZoom() < 11.2) {
+          // 在国家/省域层点击城名：丝滑无极俯冲放大到街道
+          flyToPlace(p, hasReal25d ? 14.6 : 14.2);
+        } else if (wasSel) {
+          // 在街道层再次点击选中标志：直接进入沉浸全景图
+          enterPanoramaFor(p);
+        }
+      });
+
+      var mk = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(map);
+      activeMarkers.push(mk);
+    });
+
+    // 更新左上角城市显示与顶部状态提示
+    if (z < 4.5) {
+      activeCityLabel.textContent = '地球仪';
+    } else if (nearCity) {
+      activeCityLabel.textContent = nearCity.name;
+    } else {
+      var closest = findNearestCity(center.lng, center.lat, 25);
+      activeCityLabel.textContent = closest ? (COUNTRY_MAP[closest.country] ? COUNTRY_MAP[closest.country].name : closest.name) : '全球';
+    }
+
+    zoomLvlEl.textContent = 'Z' + z.toFixed(1);
+    document.getElementById('btn-to-globe').classList.toggle('is-on', z < 3.6);
+    updateBanner();
+  }
+
+  function updateBanner() {
+    var z = map.getZoom();
+    if (state.diagMsg) {
+      stageBanner.classList.remove('is-hidden');
+      bannerText.textContent = state.diagMsg;
+    } else if (z < 4.5) {
+      stageBanner.classList.remove('is-hidden');
+      var locSuffix = state.liveLocText ? (' · 存档位置：' + state.liveLocText) : '';
+      bannerText.textContent = '都市地图 v1.0.0 · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
+    } else if (z < 6.4 && !state.forceSatellite) {
+      stageBanner.classList.remove('is-hidden');
+      bannerText.textContent = '卫星地球 ⇄ 全球统一中文矢量地图 无极过渡中';
+    } else {
+      stageBanner.classList.add('is-hidden');
+    }
+  }
+
+  // 点击地图原生矢量 POI（如东方明珠、丽思卡尔顿、卢浮宫、银座站等）直接生成金色选中胶囊并弹出预览卡
+  map.on('click', function (e) {
+    closePopover();
+    if (map.getZoom() < 11.5) return;
+    var feats = map.queryRenderedFeatures(e.point, { layers: ['poi-general', 'poi-detail', 'poi-transit-label', 'poi-park-label'] });
+    if (!feats || !feats.length) return;
+    var f = feats[0];
+    var props = f.properties || {};
+    var name = props['name:zh-Hans'] || props['name:zh'] || props.name;
+    if (!name) return;
+    var coords = f.geometry && f.geometry.type === 'Point' ? f.geometry.coordinates : [e.lngLat.lng, e.lngLat.lat];
+    var nearCity = findNearestCity(coords[0], coords[1], 1.5);
+    var hasCity25d = Boolean(nearCity && get25dTarget({ id: '', cityId: nearCity.id, lon: coords[0], lat: coords[1] }));
+    var synth = {
+      id: 'native_' + name + '_' + coords[0].toFixed(4),
+      isNativePoi: true,
+      name: name,
+      country: nearCity ? nearCity.country : 'GLOBAL',
+      cityId: nearCity ? nearCity.id : null,
+      zone: (nearCity ? nearCity.name + ' · ' : '') + (props.subclass || props.class || '地标'),
+      lon: coords[0], lat: coords[1],
+      summary: 'OpenFreeMap 全球实时矢量地标（' + (props.class || 'POI') + '）。可一键聚焦、收藏、' + (hasCity25d ? '直进所属名城 2.5D Banana 昼夜实景画板' : '打开 2.5D Banana 实景画板槽位') + '或预填前往行动句。',
+      actions: [{ label: '前往「' + name + '」逛逛', text: '我沿着地图指引前往' + (nearCity ? nearCity.name : '') + '的' + name + '，打算在附近转转看看最新动向。' }]
+    };
+    selectPlace(synth, true);
+  });
+
+  map.on('mouseenter', 'poi-general', function () { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'poi-general', function () { map.getCanvas().style.cursor = ''; });
+  map.on('mouseenter', 'poi-transit-label', function () { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', 'poi-transit-label', function () { map.getCanvas().style.cursor = ''; });
+
+  var moveTimer = 0;
+  map.on('move', scheduleGlobeCallouts);
+  map.on('resize', scheduleGlobeCallouts);
+  map.on('zoom', function () {
+    zoomLvlEl.textContent = 'Z' + map.getZoom().toFixed(1);
+    updateBanner();
+    scheduleGlobeCallouts();
+  });
+  map.on('moveend', function () {
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(refreshMarkers, 40);
+  });
+
+  // ==================== 左下地点预览卡与名城特化详情 ====================
+  function selectPlace(place, showNativePin) {
+    state.selectedPlace = place;
+    if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
+    if (showNativePin && place) {
+      var el = document.createElement('div');
+      el.className = 'shn-marker is-selected';
+      el.innerHTML = '<div class="shn-marker-pill"><span>📍 ' + escHtml(place.name) + '</span></div><div class="shn-marker-stem"></div>';
+      el.addEventListener('click', function (ev) { ev.stopPropagation(); enterPanoramaFor(place); });
+      nativePinMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([place.lon, place.lat]).addTo(map);
+    }
+    refreshMarkers();
+    renderPreviewCard();
+  }
+
+  function renderPreviewCard() {
+    var p = state.selectedPlace;
+    if (!p) { previewCard.classList.add('is-hidden'); return; }
+    previewCard.classList.remove('is-hidden');
+    previewCard.classList.toggle('is-expanded', state.expandedDetail);
+
+    var cityObj = p.cityId ? CITIES[p.cityId] : null;
+    var coObj = COUNTRY_MAP[p.country];
+    var km = haversineKm(PLAYER_POS.lon, PLAYER_POS.lat, p.lon, p.lat);
+    var isFav = state.favorites.indexOf(p.id) >= 0;
+    var has25d = Boolean(get25dTarget(p));
+    var ck = cityObj ? formatLocalClock(state.hour, cityObj.tz) : '';
+
+    previewMain.innerHTML =
+      '<div class="preview-top">' +
+        '<div style="min-width:0;flex:1 1 auto;">' +
+          '<div class="preview-eyebrow"><span>📍</span><span>' + (has25d ? '区域标志 · 2.5D 实景全景' : (cityObj && cityObj.isMetropolis ? '著名都市 · 地点预览' : '地标 · 地点预览')) + '</span></div>' +
+          '<div class="preview-title">' + escHtml(p.name) + '</div>' +
+          '<div class="preview-sub">' + escHtml(p.zone || (coObj ? coObj.name : '')) + '</div>' +
+        '</div>' +
+        skylineSvg(p.cityId) +
+      '</div>' +
+      '<div class="preview-meta-pills">' +
+        '<span class="p-pill is-gold">' + escHtml(formatEta(km)) + '</span>' +
+        (ck ? '<span class="p-pill">当地 ' + escHtml(ck) + '</span>' : '') +
+        (cityObj && cityObj.currency ? '<span class="p-pill">' + escHtml(cityObj.currency) + '</span>' : '') +
+      '</div>';
+
+    previewActions.innerHTML =
+      '<button type="button" class="p-btn" id="pa-focus">⌖ 聚焦</button>' +
+      '<button type="button" class="p-btn' + (isFav ? ' is-fav' : '') + '" id="pa-fav">' + (isFav ? '★ 已藏' : '☆ 收藏') + '</button>' +
+      '<button type="button" class="p-btn is-primary" id="pa-pano">' + (has25d ? '进 2.5D 实景 →' : '2.5D 实景槽位 →') + '</button>' +
+      '<button type="button" class="p-btn" id="pa-detail">' + (state.expandedDetail ? '∧ 收起' : '∨ 详情') + '</button>';
+
+    document.getElementById('pa-focus').addEventListener('click', function () { flyToPlace(p, 15.6); });
+    document.getElementById('pa-fav').addEventListener('click', function () {
+      var idx = state.favorites.indexOf(p.id);
+      if (idx >= 0) state.favorites.splice(idx, 1); else state.favorites.push(p.id);
+      renderPreviewCard();
+    });
+    document.getElementById('pa-pano').addEventListener('click', function () { enterPanoramaFor(p); });
+    document.getElementById('pa-detail').addEventListener('click', function () {
+      state.expandedDetail = !state.expandedDetail;
+      renderPreviewCard();
+    });
+
+    // 可展开的特化详情内容（含实时存档名下资产与熟人只读聚合）
+    var dHtml = '<p class="drawer-txt">' + escHtml(p.summary || '') + '</p>';
+    var liveAssets = p.cityId && state.liveAssetsByCity[p.cityId] ? state.liveAssetsByCity[p.cityId] : [];
+    if (liveAssets.length) {
+      dHtml += '<div class="drawer-sec is-live-own"><div class="drawer-head"><span>🏛 存档名下资产（' + liveAssets.length + ' 处）</span><span>只读同步</span></div>';
+      liveAssets.slice(0, 5).forEach(function (a) {
+        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;"><span><strong>' + escHtml(a.name) + '</strong> <span style="color:var(--text-muted);">(' + escHtml(a.type) + (a.ratio ? '·' + escHtml(a.ratio) : '') + ')</span></span><strong style="color:var(--gold);white-space:nowrap;">' + escHtml(a.valText || '名下') + '</strong></div>';
+      });
+      dHtml += '</div>';
+    }
+    var liveNpcs = p.cityId && state.liveNpcsByCity[p.cityId] ? state.liveNpcsByCity[p.cityId] : [];
+    if (liveNpcs.length) {
+      dHtml += '<div class="drawer-sec is-live-npc"><div class="drawer-head"><span>👥 存档熟人 / 在场（' + liveNpcs.length + ' 位）</span><span>只读同步</span></div>';
+      liveNpcs.slice(0, 6).forEach(function (n) {
+        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;"><span><strong>' + escHtml(n.name) + '</strong> <span style="color:var(--text-muted);">' + escHtml(n.rel) + (n.present ? ' · 在场' : '') + '</span></span><span style="color:#7dd3fc;">' + (n.aff != null ? ('好感 ' + n.aff) : '') + '</span></div>';
+      });
+      dHtml += '</div>';
+    }
+    if (cityObj && cityObj.isMetropolis && cityObj.specialty) {
+      var sp = cityObj.specialty;
+      dHtml += '<div class="drawer-sec is-spec"><div class="drawer-head"><span>★ ' + escHtml(sp.title) + '</span><span>' + escHtml(cityObj.fx) + '</span></div>';
+      dHtml += '<p class="drawer-txt">' + escHtml(sp.vibe) + '</p>';
+      if (sp.fixer) {
+        dHtml += '<div style="font-size:11px;color:var(--text-muted);">联络人：<strong style="color:var(--text);">' + escHtml(sp.fixer.name) + '</strong>（' + escHtml(sp.fixer.role) + '）— ' + escHtml(sp.fixer.note) + '</div>';
+      }
+      if (sp.perks && sp.perks.length) {
+        sp.perks.forEach(function (pk, idx) {
+          dHtml += '<button type="button" class="drawer-act-btn" data-sp-perk="' + idx + '"><span>' + escHtml(pk.label) + '</span><span style="color:var(--gold);">' + (pk.jump ? '实景 →' : '预填 ↗') + '</span></button>';
+        });
+      }
+      dHtml += '</div>';
+    }
+    if (p.market && p.market.length) {
+      dHtml += '<div class="drawer-sec"><div class="drawer-head"><span>本地参考行情</span><span>' + escHtml(cityObj ? cityObj.fx : '') + '</span></div>';
+      p.market.forEach(function (m) {
+        dHtml += '<div style="display:flex;justify-content:space-between;font-size:11.5px;"><span style="color:var(--text-muted);">' + escHtml(m.k) + '</span><strong>' + escHtml(m.v) + '</strong></div>';
+      });
+      dHtml += '</div>';
+    }
+    if (p.actions && p.actions.length) {
+      dHtml += '<div class="drawer-sec"><div class="drawer-head"><span>前往 / 行动预填</span><span>不自动发送</span></div>';
+      p.actions.forEach(function (a, i) {
+        dHtml += '<button type="button" class="drawer-act-btn" data-p-act="' + i + '"><span>' + escHtml(a.label) + '</span><span style="color:var(--gold);">' + (a.jump ? '进全景 →' : '预填 ↗') + '</span></button>';
+      });
+      dHtml += '</div>';
+    }
+    previewDrawer.innerHTML = dHtml;
+    previewDrawer.querySelectorAll('[data-sp-perk]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var pk = cityObj.specialty.perks[Number(b.getAttribute('data-sp-perk'))];
+        if (!pk) return;
+        if (pk.jump) { var sp2 = pk.jump.split(':'); open25dPanorama(sp2[0], sp2[1]); return; }
+        fillSimInput(pk.text || '', pk.label);
+      });
+    });
+    previewDrawer.querySelectorAll('[data-p-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var a = p.actions[Number(b.getAttribute('data-p-act'))];
+        if (!a) return;
+        if (a.jump) { var sp3 = a.jump.split(':'); open25dPanorama(sp3[0], sp3[1]); return; }
+        fillSimInput(a.text || '', a.label);
+      });
+    });
+  }
+
+  function fillSimInput(txt, label) {
+    if (window.__SHN_EARTH_EMBED__) {
+      try {
+        window.parent.postMessage({ type: 'shn-earth-map-fill', text: String(txt || ''), label: String(label || '前往行动') }, '*');
+        return;
+      } catch (_eP) {}
+    }
+    simInput.value = txt;
+    simInput.focus();
+    simToast.textContent = '已预填：' + label;
+    clearTimeout(simToast._t);
+    simToast._t = setTimeout(function () { simToast.textContent = ''; }, 2800);
+  }
+
+  // ==================== 丝滑飞跃与无极缩放导航 ====================
+  function flyToGlobe() {
+    state.selectedPlace = null;
+    if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
+    previewCard.classList.add('is-hidden');
+    map.flyTo({ center: [108.5, 30.0], zoom: 1.75, pitch: 0, bearing: 0, duration: 1200, essential: true });
+  }
+
+  function flyToCountry(code) {
+    var co = COUNTRY_MAP[code];
+    if (!co) return;
+    closePopover();
+    map.flyTo({ center: co.center, zoom: Math.max(co.zoom, 5.4), pitch: 0, bearing: 0, duration: 1100, essential: true });
+  }
+
+  function flyToCity(cityId) {
+    var c = CITIES[cityId];
+    if (!c) return;
+    closePopover();
+    var fp = PLACES.find(function (p) { return p.cityId === cityId && p.isHub; }) || PLACES.find(function (p) { return p.cityId === cityId; });
+    if (fp) selectPlace(fp, false);
+    map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(13.8, c.zoom), pitch: 0, bearing: 0, duration: 1300, essential: true });
+  }
+
+  function flyToPlace(p, targetZoom) {
+    closePopover();
+    map.flyTo({ center: [p.lon, p.lat], zoom: targetZoom || 15.0, pitch: 0, bearing: 0, duration: 1200, essential: true });
+  }
+
+  // ==================== 统一 2.5D Nano Banana 3 实景入口（全部展示 2.5D 生图画板，已彻底取消 3D 环绕） ====================
+  function enterPanoramaFor(p) {
+    if (!p) return;
+    var target = get25dTarget(p);
+    if (target) {
+      open25dPanorama(target.mode, target.scopeId, target.poiId);
+    } else {
+      open25dPendingSlot(p);
+    }
+  }
+
+  // ==================== 全球 14 组 Nano Banana 3 2.5D 像素锁位昼夜实景画板 ====================
+  var panoModal = document.getElementById('pano-modal');
+  var panoStage = document.getElementById('pano-stage');
+  var panoCamera = document.getElementById('pano-camera');
+  var panoBoard = document.getElementById('pano-board');
+  var panoCrumb = document.getElementById('pano-crumb');
+  var panoPoiCard = document.getElementById('pano-poi-card');
+  var panoTimeBox = document.getElementById('pano-time-box');
+  var panoSlider = document.getElementById('pano-slider');
+  var panoTimeReadout = document.getElementById('pano-time-readout');
+  var btnPanoSplit = document.getElementById('btn-pano-split');
+  var BOARD_W = 1600, BOARD_H = 900;
+
+  function open25dPanorama(mode, scopeId, focusPoiId) {
+    stopAutoSpin();
+    var sc = get25dScene(mode, scopeId);
+    if (!sc) return;
+    state.panoOpen = true;
+    state.panoMode = mode;
+    state.panoScopeId = scopeId;
+    state.panoPoiId = (focusPoiId && sc.pois.some(function (x) { return x.id === focusPoiId; })) ? focusPoiId : sc.pois[0].id;
+    state.panoSplit = false;
+    btnPanoSplit.classList.remove('active');
+    panoTimeBox.style.display = 'flex';
+    panoSlider.min = '6'; panoSlider.max = '24'; panoSlider.step = '0.1'; panoSlider.value = String(state.hour);
+    panoModal.classList.add('is-open');
+    render25dPanorama();
+    requestAnimationFrame(resetPanoCam);
+  }
+
+  // 尚未生成 Nano Banana 3 2.5D 图的区域：统一在 2.5D 实景画板内展示待绘槽位与参考坐标/生图提示，绝不切 3D 环绕
+  function open25dPendingSlot(place) {
+    state.panoOpen = true;
+    state.panoMode = 'SLOT';
+    state.panoScopeId = place.id;
+    panoTimeBox.style.display = 'none';
+    panoModal.classList.add('is-open');
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country];
+    var promptEn = 'Ultra-detailed 2.5D architectural isometric aerial diorama of ' + (place.name) + ' (' + (cityObj ? cityObj.name : '') + '), realistic urban landmarks, clean daylight photography, zero text labels, zero watermark, 16:9 wide angle';
+
+    panoCrumb.innerHTML =
+      '<span style="color:#e6c278;">2.5D Banana 实景槽位</span>' +
+      '<span style="opacity:.45;">▸</span><span>' + escHtml(place.name) + '</span>' +
+      '<button type="button" class="pano-mini-btn active" id="slot-demo-bund">预览已成片：上海外滩 2.5D →</button>';
+
+    panoBoard.innerHTML =
+      '<div style="width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%, #192233 0%, #0b1019 72%);padding:48px;">' +
+        '<div style="max-width:760px;width:100%;background:rgba(15,20,29,0.92);border:1px solid rgba(230,194,120,0.38);border-radius:20px;padding:34px 38px;color:#f2f4f8;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(0,0,0,0.6);">' +
+          '<div style="font-size:13px;font-weight:700;color:#e6c278;letter-spacing:0.5px;">NANO BANANA 3 · 2.5D 昼夜实景待绘制槽位</div>' +
+          '<div style="font-family:var(--font-serif);font-size:32px;font-weight:700;">' + escHtml(place.name) + '</div>' +
+          '<div style="font-size:15px;color:#98a4b8;">' + escHtml((coObj ? coObj.name + ' · ' : '') + (place.zone || '')) + ' · 坐标 ' + place.lat.toFixed(4) + ', ' + place.lon.toFixed(4) + '</div>' +
+          '<div style="font-size:15px;line-height:1.65;color:#dbe3ee;">' + escHtml(place.summary || '该区域已接入全球统一中文矢量坐标，等待使用 Nano Banana 3 生成日/夜像素锁位 2.5D 实景双图后直接替换本槽位。') + '</div>' +
+          '<div style="background:rgba(8,12,18,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:14px 16px;font-size:13px;color:#cbd5e1;line-height:1.55;">' +
+            '<div style="color:#e6c278;font-weight:700;margin-bottom:6px;">建议 Banana 3 生图母图提示词（日图 t2i + 夜图 i2i 像素锁位）：</div>' +
+            '<code>' + escHtml(promptEn) + '</code>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">' +
+            '<button type="button" class="pano-close-btn" id="slot-go-bund" style="font-size:14px;padding:10px 18px;">看已画好的外滩 2.5D 实景示范 →</button>' +
+            '<button type="button" class="pano-mini-btn active" id="slot-go-ljz" style="font-size:14px;padding:10px 16px;">看陆家嘴 2.5D 实景示范 →</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    var act0 = (place.actions || [])[0];
+    panoPoiCard.innerHTML =
+      '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
+      '<div style="font-size:11.5px;color:#cbd5e1;">该区域已取消 3D 环绕；刷新 gflow 登录态后随时可补画 Nano Banana 3 2.5D 日夜双图接入此画板。</div>' +
+      (act0 && act0.text ? '<div><button type="button" class="pano-mini-btn active" id="slot-prefill">' + escHtml(act0.label) + ' ↗</button></div>' : '');
+
+    document.getElementById('slot-demo-bund').addEventListener('click', function () { open25dPanorama('L4', 'bund'); });
+    document.getElementById('slot-go-bund').addEventListener('click', function () { open25dPanorama('L4', 'bund'); });
+    document.getElementById('slot-go-ljz').addEventListener('click', function () { open25dPanorama('L4', 'lujiazui'); });
+    var pf = document.getElementById('slot-prefill');
+    if (pf && act0) pf.addEventListener('click', function () { fillSimInput(act0.text, act0.label); });
+    requestAnimationFrame(resetPanoCam);
+  }
+
+  function close25dPanorama() {
+    state.panoOpen = false;
+    panoModal.classList.remove('is-open');
+  }
+
+  function resetPanoCam() {
+    var r = panoStage.getBoundingClientRect();
+    var w = Math.max(260, r.width), h = Math.max(200, r.height);
+    var fit = Math.min(w / BOARD_W, h / BOARD_H);
+    state.panoCam.minScale = Math.max(0.24, fit * 0.85);
+    state.panoCam.maxScale = Math.max(3.0, fit * 4.0);
+    state.panoCam.scale = state.narrow ? Math.max(fit, Math.min(w / BOARD_W, h / BOARD_H) * 1.1) : fit;
+    state.panoCam.x = (w - BOARD_W * state.panoCam.scale) / 2;
+    state.panoCam.y = (h - BOARD_H * state.panoCam.scale) / 2;
+    applyPanoCam();
+  }
+
+  function applyPanoCam() {
+    var r = panoStage.getBoundingClientRect();
+    var sw = BOARD_W * state.panoCam.scale, sh = BOARD_H * state.panoCam.scale;
+    state.panoCam.x = sw <= r.width ? (r.width - sw) / 2 : Math.min(50, Math.max(r.width - sw - 50, state.panoCam.x));
+    state.panoCam.y = sh <= r.height ? (r.height - sh) / 2 : Math.min(50, Math.max(r.height - sh - 50, state.panoCam.y));
+    panoCamera.style.transform = 'translate3d(' + state.panoCam.x.toFixed(1) + 'px,' + state.panoCam.y.toFixed(1) + 'px,0) scale(' + state.panoCam.scale.toFixed(4) + ')';
+  }
+
+  function applyPanoLighting() {
+    var nw = panoBoard.querySelector('.pano-night-wrap');
+    var ni = panoBoard.querySelector('.pano-night-img');
+    var du = panoBoard.querySelector('.pano-dusk');
+    var sp = panoBoard.querySelector('.pano-split-line');
+    if (!nw || !ni) return;
+    if (state.panoSplit) {
+      ni.style.opacity = '1';
+      nw.style.clipPath = 'inset(0 0 0 ' + state.panoSplitPct + '%)';
+      if (du) du.style.opacity = '0';
+      if (sp) { sp.style.display = 'block'; sp.style.left = state.panoSplitPct + '%'; }
+      panoTimeReadout.textContent = '昼/夜拉帘对位 ' + Math.round(state.panoSplitPct) + '%';
+      document.querySelectorAll('[data-phour]').forEach(function (b) { b.classList.remove('active'); });
+    } else {
+      var h = state.hour, n = 0, d = 0, ph = '午后';
+      if (h < 6.5) { n = 0.88; d = 0.25; ph = '破晓'; }
+      else if (h < 8.5) { var t1 = (h - 6.5) / 2; n = (1 - t1) * 0.82; d = Math.sin(t1 * Math.PI) * 0.55; ph = '晨光'; }
+      else if (h < 16.5) { n = 0; d = 0; ph = h < 12 ? '上午' : '午后'; }
+      else if (h < 19.5) { var t2 = (h - 16.5) / 3; n = t2 * t2 * (3 - 2 * t2) * 0.92; d = Math.sin(t2 * Math.PI) * 0.85; ph = '暮色'; }
+      else { n = 1; d = 0.08; ph = '璀璨夜色'; }
+      nw.style.clipPath = 'none';
+      ni.style.opacity = n.toFixed(3);
+      if (du) du.style.opacity = d.toFixed(3);
+      if (sp) sp.style.display = 'none';
+      var hh = Math.floor(h), mm = Math.round((h - hh) * 60) % 60;
+      panoTimeReadout.textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ph;
+      document.querySelectorAll('[data-phour]').forEach(function (b) { b.classList.toggle('active', Math.abs(Number(b.getAttribute('data-phour')) - h) < 0.8); });
+    }
+  }
+
+  function render25dPanorama() {
+    var sc = get25dScene(state.panoMode, state.panoScopeId);
+    if (!sc) return;
+    var selPoi = sc.pois.find(function (x) { return x.id === state.panoPoiId; }) || sc.pois[0];
+    var modeBadge = state.panoMode === 'G25D' ? (sc.badge || '名城 2.5D 实景') : (state.panoMode + ' 全景实景');
+    var sibScenes = GLOBAL_25D.getCityScenes ? GLOBAL_25D.getCityScenes(state.panoMode, state.panoScopeId) : [];
+    var sibHtml = sibScenes.length > 1
+      ? '<span style="opacity:.32;margin:0 2px;">|</span>' + sibScenes.map(function (sb) {
+          var isCur = sb.mode === state.panoMode && sb.scopeId === state.panoScopeId;
+          return '<button type="button" class="pano-mini-btn' + (isCur ? ' active' : '') + '" data-switch-scene="' + escHtml(sb.mode + ':' + sb.scopeId) + '">' + escHtml(sb.short) + '</button>';
+        }).join('')
+      : '';
+    panoCrumb.innerHTML =
+      '<span style="color:#e6c278;">' + escHtml(modeBadge) + '</span>' +
+      '<span style="opacity:.45;">▸</span><span>' + escHtml(sc.name) + '</span>' +
+      (state.panoMode === 'L4' ? '<button type="button" class="pano-mini-btn" id="pano-up-l3">退回 L3</button>' : '') +
+      sibHtml;
+    var upBtn = document.getElementById('pano-up-l3');
+    if (upBtn) upBtn.addEventListener('click', function () { open25dPanorama('L3', sc.parentDistrictId); });
+    panoCrumb.querySelectorAll('[data-switch-scene]').forEach(function (sbBtn) {
+      sbBtn.addEventListener('click', function () {
+        var parts = sbBtn.getAttribute('data-switch-scene').split(':');
+        if (parts[0] === state.panoMode && parts[1] === state.panoScopeId) return;
+        open25dPanorama(parts[0], parts[1]);
+      });
+    });
+
+    var pinsHtml = '<div class="pano-pins">';
+    sc.pois.forEach(function (poi) {
+      var isSel = poi.id === selPoi.id;
+      pinsHtml +=
+        '<div class="pano-pin' + (isSel ? ' is-sel' : '') + '" data-ppoi="' + escHtml(poi.id) + '" style="left:' + (poi.x * BOARD_W).toFixed(1) + 'px;top:' + (poi.y * BOARD_H).toFixed(1) + 'px;">' +
+          '<div class="pano-pin-label"><span>' + escHtml(poi.name) + '</span>' + (poi.drillTo ? '<span style="font-size:10px;opacity:.85;">→微距</span>' : '') + '</div>' +
+        '</div>';
+    });
+    pinsHtml += '</div>';
+
+    var dayUrl = window.__SHN_RESOLVE_ASSET__(sc.assets.day, 0);
+    var nightUrl = window.__SHN_RESOLVE_ASSET__(sc.assets.night, 0);
+    panoBoard.innerHTML =
+      '<img class="pano-img" src="' + escHtml(dayUrl) + '" alt="昼" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.day).replace(/"/g, '&quot;') + ')"/>' +
+      '<div class="pano-night-wrap"><img class="pano-img pano-night-img" src="' + escHtml(nightUrl) + '" alt="夜" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.night).replace(/"/g, '&quot;') + ')"/></div>' +
+      '<div class="pano-dusk"></div><div class="pano-split-line"></div>' + pinsHtml;
+
+    panoBoard.querySelectorAll('[data-ppoi]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var pid = el.getAttribute('data-ppoi');
+        var target = sc.pois.find(function (x) { return x.id === pid; });
+        if (!target) return;
+        if (state.panoPoiId === pid && target.drillTo) { open25dPanorama(target.drillTo.level, target.drillTo.id); return; }
+        state.panoPoiId = pid;
+        render25dPanorama();
+      });
+    });
+
+    var actsHtml = (selPoi.actions || []).slice(0, 2).map(function (a, i) {
+      return '<button type="button" class="pano-mini-btn' + (i === 0 ? ' active' : '') + '" data-ppact="' + i + '">' + escHtml(a.label) + '</button>';
+    }).join('');
+    panoPoiCard.innerHTML =
+      '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(selPoi.name) + '</div>' +
+      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">' + escHtml(selPoi.summary || '') + '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">' + actsHtml + '</div>';
+    panoPoiCard.querySelectorAll('[data-ppact]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var a = selPoi.actions[Number(b.getAttribute('data-ppact'))];
+        if (!a) return;
+        if (a.drillTo) { open25dPanorama(a.drillTo.level, a.drillTo.id); return; }
+        fillSimInput(a.text || '', a.label);
+      });
+    });
+    applyPanoLighting();
+  }
+
+  // 全景画板平移缩放手势
+  var pDrag = { on: false, sx: 0, sy: 0, cx: 0, cy: 0 };
+  panoStage.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.pano-pin')) return;
+    pDrag.on = true; pDrag.sx = e.clientX; pDrag.sy = e.clientY;
+    pDrag.cx = state.panoCam.x; pDrag.cy = state.panoCam.y;
+    panoStage.classList.add('is-dragging');
+    panoStage.setPointerCapture(e.pointerId);
+  });
+  panoStage.addEventListener('pointermove', function (e) {
+    if (!pDrag.on) return;
+    state.panoCam.x = pDrag.cx + (e.clientX - pDrag.sx);
+    state.panoCam.y = pDrag.cy + (e.clientY - pDrag.sy);
+    applyPanoCam();
+  });
+  panoStage.addEventListener('pointerup', function () { pDrag.on = false; panoStage.classList.remove('is-dragging'); });
+  panoStage.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var r = panoStage.getBoundingClientRect();
+    var px = e.clientX - r.left, py = e.clientY - r.top;
+    var oldS = state.panoCam.scale;
+    var nextS = Math.max(state.panoCam.minScale, Math.min(state.panoCam.maxScale, oldS * (e.deltaY < 0 ? 1.15 : 0.87)));
+    var ratio = nextS / oldS;
+    state.panoCam.x = px - (px - state.panoCam.x) * ratio;
+    state.panoCam.y = py - (py - state.panoCam.y) * ratio;
+    state.panoCam.scale = nextS;
+    applyPanoCam();
+  }, { passive: false });
+
+  // ==================== 城市菜单 / 搜索 / 收藏悬浮弹层 ====================
+  function closePopover() { state.popoverMode = null; popoverPanel.classList.remove('is-open'); document.getElementById('btn-fav-menu').classList.remove('is-on'); }
+  function openPopover(mode) {
+    state.popoverMode = mode;
+    popoverPanel.classList.add('is-open');
+    document.getElementById('btn-fav-menu').classList.toggle('is-on', mode === 'fav');
+    renderPopover();
+  }
+
+  function renderPopover() {
+    if (!state.popoverMode) return;
+    if (state.popoverMode === 'city') {
+      var cnCities = [
+        { id: 'shanghai', tag: '5景' }, { id: 'beijing', tag: '3景' }, { id: 'hongkong', tag: '3景' },
+        { id: 'shenzhen', tag: '2.5D' }, { id: 'guangzhou', tag: '2.5D' }, { id: 'hangzhou', tag: '2.5D' },
+        { id: 'chengdu', tag: '2.5D' }, { id: 'chongqing', tag: '2.5D' }, { id: 'macau', tag: '2.5D' },
+        { id: 'sanya', tag: '2.5D' }
+      ];
+      var intlMetros = ['tokyo', 'newyork', 'paris', 'london', 'dubai', 'singapore', 'seoul'];
+      popoverPanel.innerHTML =
+        '<div class="pop-head"><span>中国 10 城直达（全含 3+ 地标与 2.5D 实景）</span><button type="button" class="pop-chip is-gold" id="pop-to-globe">🌍 返回地球仪</button></div>' +
+        '<div class="pop-grid">' + cnCities.map(function (it) {
+          return '<button type="button" class="pop-chip" data-pop-city="' + it.id + '">' + escHtml(CITIES[it.id].name) + ' · ' + it.tag + '</button>';
+        }).join('') + '</div>' +
+        '<div class="pop-head"><span>国际 7 大名城（每城 3 景独立 2.5D 实景）</span></div>' +
+        '<div class="pop-grid">' + intlMetros.map(function (cid) {
+          return '<button type="button" class="pop-chip" data-pop-city="' + cid + '">' + escHtml(CITIES[cid].name) + ' · 3景</button>';
+        }).join('') + '</div>' +
+        '<div class="pop-head"><span>11 个国家全景视角</span></div>' +
+        '<div class="pop-grid">' + COUNTRIES.map(function (c) {
+          return '<button type="button" class="pop-chip" data-pop-country="' + c.code + '">' + escHtml(c.name) + ' ' + c.code + '</button>';
+        }).join('') + '</div>';
+      document.getElementById('pop-to-globe').addEventListener('click', function () { closePopover(); flyToGlobe(); });
+      popoverPanel.querySelectorAll('[data-pop-city]').forEach(function (b) { b.addEventListener('click', function () { flyToCity(b.getAttribute('data-pop-city')); }); });
+      popoverPanel.querySelectorAll('[data-pop-country]').forEach(function (b) { b.addEventListener('click', function () { flyToCountry(b.getAttribute('data-pop-country')); }); });
+      return;
+    }
+
+    var kw = searchInput.value.trim().toLowerCase();
+    var list = state.popoverMode === 'fav'
+      ? PLACES.filter(function (p) { return state.favorites.indexOf(p.id) >= 0; })
+      : PLACES.filter(function (p) {
+          if (!kw) return true;
+          var c = CITIES[p.cityId], co = COUNTRY_MAP[p.country];
+          var hay = [p.name, p.zone, p.summary, c ? c.name : '', co ? co.name : ''].join(' ').toLowerCase();
+          return hay.indexOf(kw) >= 0;
+        }).slice(0, 14);
+
+    popoverPanel.innerHTML =
+      '<div class="pop-head"><span>' + (state.popoverMode === 'fav' ? '已收藏地标（' + list.length + '）' : '全球地点检索（' + list.length + '）') + '</span></div>' +
+      '<div class="pop-list">' + (list.map(function (p) {
+        return '<div class="pop-row" data-pop-place="' + escHtml(p.id) + '">' +
+          '<div><div class="pop-row-title">' + escHtml(p.name) + '</div><div class="pop-row-sub">' + escHtml(p.zone) + '</div></div>' +
+          '<span class="pop-badge">' + (get25dTarget(p) ? '2.5D实景' : '直飞') + '</span>' +
+        '</div>';
+      }).join('') || '<div style="font-size:12px;color:var(--text-muted);padding:10px 0;text-align:center;">暂无匹配地点</div>') + '</div>';
+
+    popoverPanel.querySelectorAll('[data-pop-place]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var target = PLACES.find(function (p) { return p.id === el.getAttribute('data-pop-place'); });
+        if (!target) return;
+        selectPlace(target, false);
+        flyToPlace(target, get25dTarget(target) ? 15.0 : 14.8);
+      });
+    });
+  }
+
+  // ==================== 主题与图层切换（零重排无缝应用） ====================
+  function applyThemeAndLayers(rebuildStyle) {
+    document.body.setAttribute('data-theme', state.theme);
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-theme-set') === state.theme); });
+    document.getElementById('btn-sat-lock').classList.toggle('is-on', state.forceSatellite);
+
+    if (rebuildStyle) {
+      map.setStyle(STYLES.buildStyle({
+        theme: state.theme,
+        forceSatellite: state.forceSatellite,
+        category: state.category,
+        satProvider: state.satProvider,
+        pureZh: state.pureZh,
+        useAmapRoads: state.useAmapRoads
+      }));
+    } else if (map.isStyleLoaded()) {
+      if (map.getLayer('poi-general')) {
+        map.setFilter('poi-general', STYLES.withZh(['all', STYLES.getPoiFilter(state.category), ['match', ['get', 'class'], ['rail', 'railway', 'subway', 'bus', 'ferry', 'airport'], false, true], ['<=', ['coalesce', ['get', 'rank'], 20], 14]], state.pureZh));
+      }
+      if (map.getLayer('poi-detail')) {
+        map.setFilter('poi-detail', STYLES.withZh(['all', STYLES.getPoiFilter(state.category), ['match', ['get', 'class'], ['rail', 'railway', 'subway', 'bus', 'ferry', 'airport'], false, true], ['>', ['coalesce', ['get', 'rank'], 20], 14]], state.pureZh));
+      }
+      if (map.getLayer('poi-park-label')) map.setLayoutProperty('poi-park-label', 'visibility', (state.category === 'all' || state.category === 'leisure') ? 'visible' : 'none');
+      if (map.getLayer('poi-transit-label')) map.setLayoutProperty('poi-transit-label', 'visibility', (state.category === 'all' || state.category === 'business') ? 'visible' : 'none');
+      if (map.getLayer('earth-satellite')) {
+        map.setPaintProperty('earth-satellite', 'raster-opacity', state.forceSatellite ? 1.0 : ['interpolate', ['linear'], ['zoom'], 4.3, 1.0, 6.2, 0.0]);
+      }
+      refreshMarkers();
+    }
+  }
+
+  // ==================== 事件绑定 ====================
+  document.getElementById('btn-city-menu').addEventListener('click', function () {
+    if (state.popoverMode === 'city') closePopover(); else openPopover('city');
+  });
+  document.getElementById('btn-fav-menu').addEventListener('click', function () {
+    if (state.popoverMode === 'fav') closePopover(); else openPopover('fav');
+  });
+  searchInput.addEventListener('focus', function () { openPopover('search'); });
+  searchInput.addEventListener('input', function () { openPopover('search'); });
+
+  document.querySelectorAll('[data-cat]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.category = b.getAttribute('data-cat');
+      document.querySelectorAll('[data-cat]').forEach(function (x) { x.classList.toggle('active', x === b); });
+      applyThemeAndLayers(false);
+    });
+  });
+
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var next = b.getAttribute('data-theme-set');
+      if (state.theme === next) return;
+      state.theme = next;
+      applyThemeAndLayers(true);
+    });
+  });
+
+  document.getElementById('btn-to-globe').addEventListener('click', flyToGlobe);
+  document.getElementById('btn-pure-zh').addEventListener('click', function () {
+    state.pureZh = !state.pureZh;
+    var btn = document.getElementById('btn-pure-zh');
+    btn.classList.toggle('is-on', state.pureZh);
+    btn.textContent = state.pureZh ? '中 纯中文' : '中/英 双语';
+    applyThemeAndLayers(true);
+  });
+  var btnAmapFb = document.getElementById('btn-amap-fallback');
+  if (btnAmapFb) {
+    btnAmapFb.addEventListener('click', function () {
+      state.useAmapRoads = !state.useAmapRoads;
+      btnAmapFb.classList.toggle('is-on', state.useAmapRoads);
+      if (map.isStyleLoaded() && map.getLayer('amap-roads-fallback')) {
+        map.setLayoutProperty('amap-roads-fallback', 'visibility', state.useAmapRoads ? 'visible' : 'none');
+      } else {
+        applyThemeAndLayers(true);
+      }
+    });
+  }
+  document.getElementById('btn-sat-lock').addEventListener('click', function () {
+    state.forceSatellite = !state.forceSatellite;
+    applyThemeAndLayers(false);
+    updateBanner();
+  });
+  document.getElementById('btn-narrow').addEventListener('click', function () {
+    state.narrow = !state.narrow;
+    document.body.classList.toggle('is-narrow-sim', state.narrow);
+    document.getElementById('btn-narrow').textContent = state.narrow ? '460px窄屏' : '宽屏';
+    document.getElementById('btn-narrow').classList.toggle('is-on', state.narrow);
+    setTimeout(function () { map.resize(); if (state.panoOpen) resetPanoCam(); }, 240);
+  });
+
+  document.getElementById('btn-zoom-in').addEventListener('click', function () { stopAutoSpin(); map.zoomIn({ duration: 300 }); });
+  document.getElementById('btn-zoom-out').addEventListener('click', function () { stopAutoSpin(); map.zoomOut({ duration: 300 }); });
+  document.getElementById('btn-locate-home').addEventListener('click', function () { flyToCity('shanghai'); });
+  document.getElementById('btn-close-preview').addEventListener('click', function () {
+    state.selectedPlace = null;
+    if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
+    previewCard.classList.add('is-hidden');
+    refreshMarkers();
+  });
+
+  document.getElementById('btn-close-pano').addEventListener('click', close25dPanorama);
+  panoSlider.addEventListener('input', function () {
+    if (state.panoSplit) state.panoSplitPct = Number(panoSlider.value);
+    else state.hour = Number(panoSlider.value);
+    applyPanoLighting();
+  });
+  document.querySelectorAll('[data-phour]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.panoSplit = false; btnPanoSplit.classList.remove('active');
+      panoSlider.min = '6'; panoSlider.max = '24'; panoSlider.step = '0.1';
+      state.hour = Number(b.getAttribute('data-phour')); panoSlider.value = String(state.hour);
+      applyPanoLighting();
+    });
+  });
+  btnPanoSplit.addEventListener('click', function () {
+    state.panoSplit = !state.panoSplit; btnPanoSplit.classList.toggle('active', state.panoSplit);
+    if (state.panoSplit) { panoSlider.min = '0'; panoSlider.max = '100'; panoSlider.step = '1'; panoSlider.value = String(state.panoSplitPct); }
+    else { panoSlider.min = '6'; panoSlider.max = '24'; panoSlider.step = '0.1'; panoSlider.value = String(state.hour); }
+    applyPanoLighting();
+  });
+  document.getElementById('btn-clear-sim').addEventListener('click', function () { simInput.value = ''; simInput.focus(); });
+
+  // 自动化校验与截图控制接口
+  window.__SHN_GLOBE_API__ = {
+    isReady: function () { return Boolean(map && map.isStyleLoaded()); },
+    setView: function (opts) {
+      stopAutoSpin();
+      if (opts.closePano) close25dPanorama();
+      if (typeof opts.narrow === 'boolean' && opts.narrow !== state.narrow) {
+        state.narrow = opts.narrow;
+        document.body.classList.toggle('is-narrow-sim', state.narrow);
+        document.getElementById('btn-narrow').textContent = state.narrow ? '460px窄屏' : '宽屏';
+        document.getElementById('btn-narrow').classList.toggle('is-on', state.narrow);
+        map.resize();
+      }
+      if (opts.theme && opts.theme !== state.theme) {
+        state.theme = opts.theme;
+        applyThemeAndLayers(true);
+      }
+      if (typeof opts.forceSatellite === 'boolean' && opts.forceSatellite !== state.forceSatellite) {
+        state.forceSatellite = opts.forceSatellite;
+        applyThemeAndLayers(false);
+      }
+      if (opts.category && opts.category !== state.category) {
+        state.category = opts.category;
+        document.querySelectorAll('[data-cat]').forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-cat') === state.category); });
+        applyThemeAndLayers(false);
+      }
+      if (opts.center) {
+        map.jumpTo({ center: opts.center, zoom: opts.zoom != null ? opts.zoom : map.getZoom(), pitch: 0, bearing: 0 });
+      }
+      if (opts.selectPlaceId) {
+        var found = PLACES.find(function (p) { return p.id === opts.selectPlaceId; });
+        if (found) {
+          state.expandedDetail = Boolean(opts.expandDetail);
+          selectPlace(found, false);
+        }
+      } else if (opts.clearSelect) {
+        state.selectedPlace = null;
+        previewCard.classList.add('is-hidden');
+      }
+      if (opts.openPano) {
+        open25dPanorama(opts.openPano.mode, opts.openPano.scopeId, opts.openPano.poiId);
+        if (typeof opts.openPano.splitPct === 'number') {
+          state.panoSplit = true; state.panoSplitPct = opts.openPano.splitPct; btnPanoSplit.classList.add('active');
+          panoSlider.min = '0'; panoSlider.max = '100'; panoSlider.step = '1'; panoSlider.value = String(state.panoSplitPct);
+          applyPanoLighting();
+        }
+      }
+      if (opts.openSlotPlaceId) {
+        var sp = PLACES.find(function (p) { return p.id === opts.openSlotPlaceId; });
+        if (sp) open25dPendingSlot(sp);
+      }
+      refreshMarkers();
+    },
+    getState: function () {
+      return {
+        theme: state.theme, zoom: Number(map.getZoom().toFixed(2)),
+        pitch: Math.round(map.getPitch()),
+        panoOpen: state.panoOpen, panoMode: state.panoMode, panoScopeId: state.panoScopeId,
+        category: state.category,
+        selectedId: state.selectedPlace ? state.selectedPlace.id : null,
+        markerCount: activeMarkers.length,
+        globeCalloutCount: globeMeta.count,
+        globeOverlapCount: globeMeta.overlaps,
+        globeCityIds: globeMeta.cityIds.slice(),
+        livePlayerCityId: state.livePlayerCityId,
+        liveAllAssetsCount: state.liveAllAssetsCount,
+        liveAllNpcsCount: state.liveAllNpcsCount,
+        useAmapRoads: state.useAmapRoads,
+        hasDistrictLayer: Boolean(map.getLayer('shn-districts-line')),
+        has3dLayer: Boolean(map.getLayer('building-3d')),
+        styleLoaded: map.isStyleLoaded()
+      };
+    }
+  };
+}
+</script>
+</body>
+</html>
