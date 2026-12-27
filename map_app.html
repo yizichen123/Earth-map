@@ -2,9 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<link rel="preconnect" href="https://gcore.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://webst01.is.autonavi.com" crossorigin />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.1</title>
+<title>万界神豪 · 都市地图 v1.0.2</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -591,6 +593,151 @@
     box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.42), 0 0 14px rgba(56, 189, 248, 0.95) !important;
   }
 
+
+  .mob-top-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .mob-top-btns { display: none; align-items: center; gap: 6px; flex-shrink: 0; }
+  .mob-icon-btn {
+    appearance: none; height: 38px; min-width: 38px; padding: 0 10px;
+    border-radius: 12px; border: 1px solid var(--border);
+    background: var(--glass-strong); color: var(--text);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    box-shadow: var(--shadow); touch-action: manipulation;
+  }
+  .mob-icon-btn.is-on { border-color: var(--gold); color: var(--gold); background: rgba(230, 194, 120, 0.16); }
+  .mob-icon-btn.is-exit { border-color: rgba(230, 194, 120, 0.65); color: #ffe3a3; background: rgba(20, 26, 38, 0.92); }
+  body[data-theme="day"] .mob-icon-btn.is-exit { color: #7c520d; background: rgba(255, 255, 255, 0.94); }
+
+  /* 2.5D 标牌反缩放（保证手机端标牌不缩成蚂蚁字） */
+  .pano-pin {
+    transform: translate(-50%, -100%) scale(var(--pano-pin-inv, 1)) !important;
+    transform-origin: 50% 100%;
+    will-change: transform;
+  }
+  .gc-dot, .gc-pill { will-change: transform; }
+
+  /* ==================== 移动端竖屏/窄屏专属适配（<= 768px） ==================== */
+  @media (max-width: 768px) {
+    .hud-tl {
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      left: 10px; right: 10px;
+      width: auto; max-width: none; gap: 6px;
+    }
+    .mob-top-btns { display: inline-flex; }
+    .search-pill { flex: 1 1 auto; width: auto; min-width: 0; height: 38px; padding: 0 4px 0 8px; border-radius: 12px; }
+    .city-trigger { padding: 4px 6px; font-size: 12px; max-width: 84px; }
+    .city-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-input { font-size: 13px; min-width: 0; }
+    .fav-toggle-btn { width: 32px; height: 32px; }
+    .cat-bar {
+      flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      padding-bottom: 2px; gap: 6px;
+    }
+    .cat-bar::-webkit-scrollbar { display: none; }
+    .cat-pill { flex: 0 0 auto; min-height: 30px; padding: 4px 11px; font-size: 12px; }
+
+    /* 右上控制组在手机端收拢为点击 ⚙ 展开的悬浮设置面板，彻底根除顶栏重叠 */
+    .hud-tr {
+      top: calc(54px + env(safe-area-inset-top, 0px));
+      right: 10px; left: auto;
+      padding: 10px; border-radius: 14px;
+      background: var(--glass-strong); border: 1px solid var(--border);
+      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      display: none; flex-direction: column; align-items: stretch; gap: 8px;
+      max-width: min(310px, calc(100vw - 20px));
+      z-index: 45;
+    }
+    .hud-tr.is-mob-open { display: flex; }
+    .hud-tr .exit-fs-btn { display: none !important; }
+    .hud-tr .theme-pill-group { width: 100%; justify-content: space-between; }
+    .hud-tr .theme-btn { flex: 1; justify-content: center; min-height: 34px; font-size: 12px; }
+    .hud-tr .mini-util-row { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+    .hud-tr .util-chip { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+    #btn-narrow { display: none !important; }
+
+    /* 手机端隐藏常驻居中横幅，仅出错诊断时显示 */
+    .hud-tc {
+      top: calc(92px + env(safe-area-inset-top, 0px));
+      left: 10px; right: 10px; transform: none;
+    }
+    #stage-banner { display: none !important; }
+
+    /* 弹层（城市/搜索/收藏）全宽自适应 */
+    .floating-popover {
+      width: 100%; max-width: none; max-height: 58dvh;
+      border-radius: 14px;
+    }
+    .pop-item, .city-chip { min-height: 38px; }
+
+    /* 手机端地球标牌紧凑防挤 */
+    .gc-pill { padding: 2px 3px 2px 6px; gap: 3px; }
+    .gc-name { font-size: 10.5px; }
+    .gc-badge { font-size: 9px; padding: 1.5px 5px; }
+
+    /* 底部原生抽屉式预览卡 */
+    .preview-card {
+      left: 10px !important; right: 10px !important; width: auto !important; max-width: none !important;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+      border-radius: 18px; padding: 16px 14px 12px;
+      max-height: 60dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    }
+    .preview-card::before {
+      content: ""; display: block; width: 36px; height: 4px; border-radius: 99px;
+      background: rgba(255, 255, 255, 0.22); margin: -6px auto 8px;
+    }
+    body[data-theme="day"] .preview-card::before { background: rgba(15, 23, 42, 0.18); }
+    .preview-skyline { display: none !important; }
+    .preview-close { width: 34px; height: 34px; font-size: 18px; top: 8px; right: 8px; }
+    .preview-actions { gap: 6px; }
+    .p-btn { min-height: 40px; padding: 7px 11px; font-size: 12.5px; }
+
+    /* 右下缩放栈智能避让底卡 */
+    .hud-br {
+      right: 10px !important;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+      transition: bottom 0.2s ease;
+    }
+    body.has-preview-open .hud-br {
+      bottom: calc(222px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .zoom-btn { width: 40px; height: 40px; font-size: 18px; }
+    .maplibregl-ctrl-bottom-left { left: 10px !important; bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; }
+    .maplibregl-ctrl-bottom-right { right: 56px !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
+    body.has-preview-open .maplibregl-ctrl-bottom-left,
+    body.has-preview-open .maplibregl-ctrl-bottom-right { opacity: 0; pointer-events: none; }
+    .sim-bar { display: none !important; }
+
+    /* 2.5D 实景画板手机端精简顶/底栏，把 75%+ 画面还给实景 */
+    .pano-topbar {
+      top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+      left: 8px !important; right: 8px !important;
+      gap: 6px; flex-wrap: nowrap; align-items: center;
+    }
+    .pano-crumb {
+      flex: 1 1 auto; min-width: 0;
+      flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      padding: 5px 8px; font-size: 11.5px; gap: 5px;
+    }
+    .pano-crumb::-webkit-scrollbar { display: none; }
+    .pano-crumb > * { flex: 0 0 auto; white-space: nowrap; }
+    .pano-close-btn {
+      flex: 0 0 auto; padding: 7px 11px; font-size: 12px; min-height: 36px; white-space: nowrap;
+    }
+    .pano-bottom-bar {
+      left: 8px !important; right: 8px !important;
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+      flex-direction: column; gap: 6px; align-items: stretch;
+    }
+    .pano-poi-card { max-width: none !important; padding: 9px 11px; gap: 4px; }
+    .pano-time-box { min-width: 0 !important; width: 100% !important; padding: 7px 10px; gap: 5px; }
+    .pano-mini-btn { min-height: 30px; padding: 4px 9px; font-size: 11.5px; }
+    .pano-pin-label { font-size: 12px; padding: 4px 9px; }
+  }
+
 </style>
 </head>
 <body data-theme="obsidian">
@@ -603,8 +750,9 @@
       <div id="globe-callout-nodes"></div>
     </div>
 
-    <!-- 左上：城市快切 + 搜索 + 收藏 + 分类胶囊 -->
+    <!-- 左上：城市快切 + 搜索 + 收藏 + 手机端图层/退出键 + 分类胶囊 -->
     <div class="hud-tl">
+      <div class="mob-top-row">
       <div class="search-pill">
         <button type="button" class="city-trigger" id="btn-city-menu" title="切换国家、名城或返回地球仪">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V9l4-2v14M13 21V5l6 3v13M9 13h4"/></svg>
@@ -615,6 +763,11 @@
           <input type="search" class="search-input" id="global-search" placeholder="搜索全球地标、城市、商圈..." autocomplete="off" />
         </div>
         <button type="button" class="fav-toggle-btn" id="btn-fav-menu" title="收藏夹">☆</button>
+      </div>
+      <div class="mob-top-btns">
+        <button type="button" class="mob-icon-btn" id="btn-mob-layers" aria-label="图层与视图设置" title="图层、极速模式与主题">⚙</button>
+        <button type="button" class="mob-icon-btn is-exit" id="btn-mob-exit" style="display:none;" aria-label="退出全屏" title="退出全屏返回酒馆">✕</button>
+      </div>
       </div>
 
       <div class="cat-bar" id="cat-bar" role="tablist" aria-label="地点分类筛选">
@@ -679,7 +832,8 @@
     <div class="pano-modal" id="pano-modal" aria-label="区域 2.5D Banana 实景">
       <div class="pano-topbar">
         <div class="pano-crumb" id="pano-crumb"></div>
-        <button type="button" class="pano-close-btn" id="btn-close-pano">✕ 返回无极地球地图</button>
+        <button type="button" class="pano-mini-btn" id="btn-pano-hd" style="display:none;flex-shrink:0;" title="切换 2K 高清原图">HD</button>
+        <button type="button" class="pano-close-btn" id="btn-close-pano">✕ 返回地图</button>
       </div>
       <div class="pano-stage" id="pano-stage">
         <div class="pano-camera" id="pano-camera">
@@ -765,7 +919,10 @@
     'https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js'
   ];
 
-  Promise.all(dataFiles.map(loadScriptWithMirrors).concat([loadScriptWithMirrors(mapLibreUrls)]))
+  var dataLoadPromise = loadScriptWithMirrors('data/bundle.min.js').catch(function () {
+    return Promise.all(dataFiles.map(loadScriptWithMirrors));
+  });
+  Promise.all([dataLoadPromise, loadScriptWithMirrors(mapLibreUrls)])
     .then(function () { bootApp(); })
     .catch(function (err) {
       document.getElementById('map-canvas').innerHTML =
@@ -818,6 +975,13 @@ function bootApp() {
     if (btnExitFs) {
       btnExitFs.style.display = 'inline-flex';
       btnExitFs.addEventListener('click', function () {
+        try { window.parent.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e) {}
+      });
+    }
+    var btnMobExit = document.getElementById('btn-mob-exit');
+    if (btnMobExit) {
+      btnMobExit.style.display = 'inline-flex';
+      btnMobExit.addEventListener('click', function () {
         try { window.parent.postMessage({ type: 'shn-earth-map-close' }, '*'); } catch (_e) {}
       });
     }
@@ -941,17 +1105,27 @@ function bootApp() {
     updateBanner();
   }
 
+  var isMobileUi = (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches) || window.innerWidth <= 768;
   window.addEventListener('message', function (ev) {
-    if (ev.data && ev.data.type === 'shn-earth-map-sync') ingestHostSync(ev.data);
+    if (!ev.data || typeof ev.data !== 'object') return;
+    if (ev.data.type === 'shn-earth-map-sync') ingestHostSync(ev.data);
+    else if (ev.data.type === 'shn-earth-map-wake') {
+      try {
+        map.resize();
+        scheduleGlobeCallouts();
+        if (state.panoOpen) resetPanoCam();
+      } catch (_eW) {}
+    }
   });
   var state = {
     theme: 'obsidian',     // 'obsidian' | 'day'
     pureZh: true,          // 默认纯中文模式，彻底过滤英文/拼音杂标
-    satProvider: 'esri',   // 'esri' | 'amap' | 'google'
+    satProvider: isMobileUi ? 'amap' : 'esri',   // 移动端默认国内高德直连秒开
     satFailCount: 0,
     vecFailCount: 0,
     diagMsg: '',
-    useAmapRoads: false,
+    useAmapRoads: isMobileUi,
+    panoHd: !isMobileUi,
     liveLocText: '',
     livePlayerCityId: null,
     livePlayerPlaceId: null,
@@ -1041,10 +1215,32 @@ function bootApp() {
     maxPitch: 0,
     minZoom: 1.15,
     maxZoom: 18.5,
-    antialias: true,
+    antialias: !isMobileUi,
+    pixelRatio: isMobileUi ? Math.min(window.devicePixelRatio || 1, 1.75) : Math.min(window.devicePixelRatio || 1, 2),
     localIdeographFontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-    attributionControl: true
+    attributionControl: { compact: isMobileUi }
   });
+  var initAmapBtn = document.getElementById('btn-amap-fallback');
+  if (initAmapBtn) {
+    initAmapBtn.classList.toggle('is-on', state.useAmapRoads);
+    initAmapBtn.textContent = state.useAmapRoads ? '⚡ 国内极速' : '📡 国内极速';
+  }
+  var btnMobLayers = document.getElementById('btn-mob-layers');
+  var hudTrPanel = document.querySelector('.hud-tr');
+  if (btnMobLayers && hudTrPanel) {
+    btnMobLayers.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var on = hudTrPanel.classList.toggle('is-mob-open');
+      btnMobLayers.classList.toggle('is-on', on);
+      if (on) closePopover();
+    });
+    document.addEventListener('click', function (ev) {
+      if (hudTrPanel.classList.contains('is-mob-open') && !hudTrPanel.contains(ev.target) && ev.target !== btnMobLayers) {
+        hudTrPanel.classList.remove('is-mob-open');
+        btnMobLayers.classList.remove('is-on');
+      }
+    });
+  }
 
   var diagErrors = [];
   function showDiag(msg) {
@@ -1092,16 +1288,15 @@ function bootApp() {
     }
   });
 
-  // 启动时做一次轻量主线程连通性探测，若 file:// 或浏览器拦截网络则 3 秒内立刻明示具体原因
+  // 启动时仅在海外精绘模式下做 2.5s 轻量探测；移动端国内极速模式 0 海外请求
   (function probeSources() {
+    if (state.useAmapRoads) return;
     var checks = [
-      ['OpenFreeMap', 'https://tiles.openfreemap.org/planet'],
-      ['Esri卫星', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/2/1/3'],
-      ['高德卫星', 'https://webst01.is.autonavi.com/appmaptile?style=6&x=3&y=1&z=2']
+      ['OpenFreeMap', 'https://tiles.openfreemap.org/planet']
     ];
     checks.forEach(function (pair) {
       var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var tm = ac ? setTimeout(function () { ac.abort(); }, 6500) : 0;
+      var tm = ac ? setTimeout(function () { ac.abort(); }, 2800) : 0;
       fetch(pair[1], { mode: 'cors', signal: ac ? ac.signal : undefined }).then(function (r) {
         clearTimeout(tm);
         if (!r.ok && pair[0] === 'OpenFreeMap' && !state.useAmapRoads) {
@@ -1151,6 +1346,7 @@ function bootApp() {
   var globeCalloutNodes = document.getElementById('globe-callout-nodes');
   var globeMeta = { count: 0, overlaps: 0, cityIds: [] };
   var globeRafId = 0;
+  var gcPool = Object.create(null);
 
   // 密集城市群首选无交叉放射方向（宽屏 Z1.78 基准像素偏移；随缩放靠近 Z5.5 自动丝滑收回贴回原位）
   var GLOBE_SEEDS = {
@@ -1181,7 +1377,10 @@ function bootApp() {
   function clearGlobeCallouts() {
     globeCalloutLayer.classList.add('is-hidden');
     globeCalloutSvg.innerHTML = '';
-    globeCalloutNodes.innerHTML = '';
+    Object.keys(gcPool).forEach(function (k) {
+      gcPool[k].dot.style.display = 'none';
+      gcPool[k].pill.style.display = 'none';
+    });
     globeMeta = { count: 0, overlaps: 0, cityIds: [] };
   }
 
@@ -1199,7 +1398,7 @@ function bootApp() {
     globeCalloutLayer.classList.remove('is-hidden');
     var stageRect = document.getElementById('map-stage').getBoundingClientRect();
     var W = stageRect.width || 1440, H = stageRect.height || 900;
-    var isNarrow = state.narrow || W <= 520;
+    var isNarrow = state.narrow || W <= 768;
     var center = map.getCenter();
     var rad = Math.PI / 180;
     var zoomSpread = Math.max(0.14, Math.min(1.0, (5.2 - z) / 2.6));
@@ -1251,7 +1450,8 @@ function bootApp() {
         if (it.lx + hw > W - 255 && it.ly - hh < 92) it.ly = Math.max(it.ly, 92 + hh);
         if (it.lx + hw > W - 64 && it.ly + hh > H - 175) it.lx = Math.min(it.lx, W - 64 - hw);
       } else {
-        if (it.ly - hh < 96) it.ly = 96 + hh;
+        if (it.ly - hh < 104) it.ly = 104 + hh;
+        if (it.ly + hh > H - 74) it.ly = H - 74 - hh;
       }
     }
 
@@ -1328,51 +1528,61 @@ function bootApp() {
     });
     globeCalloutSvg.innerHTML = svgParts.join('');
 
-    // 渲染真实地表锚点金点 + 双热区城市胶囊（点城名飞街道 / 点角标直进 2.5D 画板）
-    var frag = document.createDocumentFragment();
+    // 持久 DOM 节点池复用 + translate3d 更新（移动端拖动地球零 DOM 销毁重建）
+    var shownSet = Object.create(null);
     finalItems.forEach(function (it) {
+      shownSet[it.cityId] = true;
       var isHome = it.cityId === 'shanghai';
       var isSel = state.selectedPlace && state.selectedPlace.id === it.p.id;
-
       var isHere = state.livePlayerCityId && it.cityId === state.livePlayerCityId;
-      var dot = document.createElement('div');
-      dot.className = 'gc-dot' + (isHome ? ' is-home' : '') + (isHere ? ' is-player-here' : '');
-      dot.style.left = it.ax.toFixed(1) + 'px';
-      dot.style.top = it.ay.toFixed(1) + 'px';
-      dot.title = it.name + ' · 点击无极飞入街道';
-      dot.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        stopAutoSpin();
-        selectPlace(it.p, false);
-        flyToPlace(it.p, 14.6);
-      });
-      frag.appendChild(dot);
-
-      var pill = document.createElement('div');
-      pill.className = 'gc-pill' + (isHome ? ' is-home' : '') + (isSel ? ' is-selected' : '') + (isHere ? ' is-player-here' : '');
-      pill.setAttribute('data-gc-city', it.cityId);
-      pill.style.left = it.lx.toFixed(1) + 'px';
-      pill.style.top = it.ly.toFixed(1) + 'px';
-      pill.innerHTML =
-        '<button type="button" class="gc-name" data-gc-fly="' + escHtml(it.cityId) + '" title="点击无极俯冲至' + escHtml(it.name) + '纯中文街道">' + escHtml(it.name) + '</button>' +
-        '<button type="button" class="gc-badge" data-gc-25d="' + escHtml(it.cityId) + '" title="跳过街道，一键直进' + escHtml(it.name) + ' 2.5D 昼夜实景画板">' + escHtml(it.badge) + '</button>';
-
-      pill.querySelector('.gc-name').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        stopAutoSpin();
-        selectPlace(it.p, false);
-        flyToPlace(it.p, 14.6);
-      });
-      pill.querySelector('.gc-badge').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        stopAutoSpin();
-        selectPlace(it.p, false);
-        enterPanoramaFor(it.p);
-      });
-      frag.appendChild(pill);
+      var entry = gcPool[it.cityId];
+      if (!entry) {
+        var dot = document.createElement('div');
+        dot.title = it.name + ' · 点击无极飞入街道';
+        dot.style.left = '0px'; dot.style.top = '0px';
+        dot.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          stopAutoSpin();
+          selectPlace(entry.place, false);
+          flyToPlace(entry.place, 14.6);
+        });
+        var pill = document.createElement('div');
+        pill.setAttribute('data-gc-city', it.cityId);
+        pill.style.left = '0px'; pill.style.top = '0px';
+        pill.innerHTML =
+          '<button type="button" class="gc-name" data-gc-fly="' + escHtml(it.cityId) + '">' + escHtml(it.name) + '</button>' +
+          '<button type="button" class="gc-badge" data-gc-25d="' + escHtml(it.cityId) + '">' + escHtml(it.badge) + '</button>';
+        pill.querySelector('.gc-name').addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          stopAutoSpin();
+          selectPlace(entry.place, false);
+          flyToPlace(entry.place, 14.6);
+        });
+        pill.querySelector('.gc-badge').addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          stopAutoSpin();
+          selectPlace(entry.place, false);
+          enterPanoramaFor(entry.place);
+        });
+        entry = { dot: dot, pill: pill, place: it.p };
+        gcPool[it.cityId] = entry;
+        globeCalloutNodes.appendChild(dot);
+        globeCalloutNodes.appendChild(pill);
+      }
+      entry.place = it.p;
+      entry.dot.className = 'gc-dot' + (isHome ? ' is-home' : '') + (isHere ? ' is-player-here' : '');
+      entry.dot.style.display = '';
+      entry.dot.style.transform = 'translate3d(' + it.ax.toFixed(1) + 'px,' + it.ay.toFixed(1) + 'px,0) translate(-50%,-50%)';
+      entry.pill.className = 'gc-pill' + (isHome ? ' is-home' : '') + (isSel ? ' is-selected' : '') + (isHere ? ' is-player-here' : '');
+      entry.pill.style.display = '';
+      entry.pill.style.transform = 'translate3d(' + it.lx.toFixed(1) + 'px,' + it.ly.toFixed(1) + 'px,0) translate(-50%,-50%)';
     });
-    globeCalloutNodes.innerHTML = '';
-    globeCalloutNodes.appendChild(frag);
+    Object.keys(gcPool).forEach(function (k) {
+      if (!shownSet[k]) {
+        gcPool[k].dot.style.display = 'none';
+        gcPool[k].pill.style.display = 'none';
+      }
+    });
     globeMeta = {
       count: finalItems.length,
       overlaps: overlaps,
@@ -1572,8 +1782,9 @@ function bootApp() {
 
   function renderPreviewCard() {
     var p = state.selectedPlace;
-    if (!p) { previewCard.classList.add('is-hidden'); return; }
+    if (!p) { previewCard.classList.add('is-hidden'); document.body.classList.remove('has-preview-open'); return; }
     previewCard.classList.remove('is-hidden');
+    document.body.classList.add('has-preview-open');
     previewCard.classList.toggle('is-expanded', state.expandedDetail);
 
     var cityObj = p.cityId ? CITIES[p.cityId] : null;
@@ -1700,6 +1911,7 @@ function bootApp() {
     state.selectedPlace = null;
     if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
     previewCard.classList.add('is-hidden');
+    document.body.classList.remove('has-preview-open');
     map.flyTo({ center: [108.5, 30.0], zoom: 1.75, pitch: 0, bearing: 0, duration: 1200, essential: true });
   }
 
@@ -1822,9 +2034,11 @@ function bootApp() {
     var r = panoStage.getBoundingClientRect();
     var w = Math.max(260, r.width), h = Math.max(200, r.height);
     var fit = Math.min(w / BOARD_W, h / BOARD_H);
+    var mobPortrait = (w <= 768 && h > w);
     state.panoCam.minScale = Math.max(0.24, fit * 0.85);
-    state.panoCam.maxScale = Math.max(3.0, fit * 4.0);
-    state.panoCam.scale = state.narrow ? Math.max(fit, Math.min(w / BOARD_W, h / BOARD_H) * 1.1) : fit;
+    state.panoCam.maxScale = Math.max(3.2, fit * 5.0);
+    // 手机竖屏按视口高度 58% 充盈画幅，告别中间 219px 小窄条与大片黑边，单指左右丝滑浏览
+    state.panoCam.scale = mobPortrait ? Math.max(fit * 1.65, (h * 0.56) / BOARD_H) : (state.narrow ? Math.max(fit, fit * 1.1) : fit);
     state.panoCam.x = (w - BOARD_W * state.panoCam.scale) / 2;
     state.panoCam.y = (h - BOARD_H * state.panoCam.scale) / 2;
     applyPanoCam();
@@ -1836,9 +2050,22 @@ function bootApp() {
     state.panoCam.x = sw <= r.width ? (r.width - sw) / 2 : Math.min(50, Math.max(r.width - sw - 50, state.panoCam.x));
     state.panoCam.y = sh <= r.height ? (r.height - sh) / 2 : Math.min(50, Math.max(r.height - sh - 50, state.panoCam.y));
     panoCamera.style.transform = 'translate3d(' + state.panoCam.x.toFixed(1) + 'px,' + state.panoCam.y.toFixed(1) + 'px,0) scale(' + state.panoCam.scale.toFixed(4) + ')';
+    // 反缩放系数，确保画内 POI 标牌在手机端始终清晰好点
+    var inv = Math.max(0.82, Math.min(2.4, 0.92 / Math.max(0.25, state.panoCam.scale)));
+    panoBoard.style.setProperty('--pano-pin-inv', inv.toFixed(3));
   }
 
+  function hydrateLazyPanoImgs(forceAll) {
+    panoBoard.querySelectorAll('img[data-lazy-src]').forEach(function (img) {
+      var isNight = img.classList.contains('pano-night-img');
+      if (forceAll || state.panoSplit || (isNight && state.hour >= 16.5) || (!isNight && state.hour < 19.5)) {
+        img.src = img.getAttribute('data-lazy-src');
+        img.removeAttribute('data-lazy-src');
+      }
+    });
+  }
   function applyPanoLighting() {
+    hydrateLazyPanoImgs(false);
     var nw = panoBoard.querySelector('.pano-night-wrap');
     var ni = panoBoard.querySelector('.pano-night-img');
     var du = panoBoard.querySelector('.pano-dusk');
@@ -1905,58 +2132,150 @@ function bootApp() {
     });
     pinsHtml += '</div>';
 
-    var dayUrl = window.__SHN_RESOLVE_ASSET__(sc.assets.day, 0);
-    var nightUrl = window.__SHN_RESOLVE_ASSET__(sc.assets.night, 0);
+    function resolvePanoAssetRel(origRel) {
+      var clean = String(origRel || '').replace(/^\.\//, '');
+      if (!state.panoHd && clean.indexOf('assets/') === 0) return 'assets_m/' + clean.slice('assets/'.length);
+      return clean;
+    }
+    var btnHd = document.getElementById('btn-pano-hd');
+    if (btnHd) {
+      btnHd.style.display = isMobileUi ? 'inline-flex' : 'none';
+      btnHd.classList.toggle('active', state.panoHd);
+      btnHd.textContent = state.panoHd ? '2K' : '高清';
+    }
+    var dayRel = resolvePanoAssetRel(sc.assets.day);
+    var nightRel = resolvePanoAssetRel(sc.assets.night);
+    var dayUrl = window.__SHN_RESOLVE_ASSET__(dayRel, 0);
+    var nightUrl = window.__SHN_RESOLVE_ASSET__(nightRel, 0);
+    // 移动端单时段优先加载（进画流量立减 50%+），另一时段等空闲或拉动光影再补载
+    var needDayNow = !isMobileUi || state.panoSplit || state.hour < 19.5;
+    var needNightNow = !isMobileUi || state.panoSplit || state.hour >= 16.5;
+    var dayAttr = needDayNow ? ('src="' + escHtml(dayUrl) + '" fetchpriority="high"') : ('data-lazy-src="' + escHtml(dayUrl) + '"');
+    var nightAttr = needNightNow ? ('src="' + escHtml(nightUrl) + '" fetchpriority="high"') : ('data-lazy-src="' + escHtml(nightUrl) + '"');
     panoBoard.innerHTML =
-      '<img class="pano-img" src="' + escHtml(dayUrl) + '" alt="昼" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.day).replace(/"/g, '&quot;') + ')"/>' +
-      '<div class="pano-night-wrap"><img class="pano-img pano-night-img" src="' + escHtml(nightUrl) + '" alt="夜" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.night).replace(/"/g, '&quot;') + ')"/></div>' +
+      '<img class="pano-img" ' + dayAttr + ' alt="昼" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.day).replace(/"/g, '&quot;') + ')"/>' +
+      '<div class="pano-night-wrap"><img class="pano-img pano-night-img" ' + nightAttr + ' alt="夜" onerror="window.__SHN_IMG_FALLBACK__(this,' + JSON.stringify(sc.assets.night).replace(/"/g, '&quot;') + ')"/></div>' +
       '<div class="pano-dusk"></div><div class="pano-split-line"></div>' + pinsHtml;
 
+    function updatePanoPoiCardOnly(targetPoi) {
+      panoBoard.querySelectorAll('[data-ppoi]').forEach(function (n) {
+        n.classList.toggle('is-sel', n.getAttribute('data-ppoi') === targetPoi.id);
+      });
+      var actsHtml = (targetPoi.actions || []).slice(0, 2).map(function (a, i) {
+        return '<button type="button" class="pano-mini-btn' + (i === 0 ? ' active' : '') + '" data-ppact="' + i + '">' + escHtml(a.label) + '</button>';
+      }).join('');
+      panoPoiCard.innerHTML =
+        '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(targetPoi.name) + '</div>' +
+        '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">' + escHtml(targetPoi.summary || '') + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">' + actsHtml + '</div>';
+      panoPoiCard.querySelectorAll('[data-ppact]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var a = targetPoi.actions[Number(b.getAttribute('data-ppact'))];
+          if (!a) return;
+          if (a.drillTo) { open25dPanorama(a.drillTo.level, a.drillTo.id); return; }
+          fillSimInput(a.text || '', a.label);
+        });
+      });
+    }
+
     panoBoard.querySelectorAll('[data-ppoi]').forEach(function (el) {
-      el.addEventListener('click', function () {
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
         var pid = el.getAttribute('data-ppoi');
         var target = sc.pois.find(function (x) { return x.id === pid; });
         if (!target) return;
         if (state.panoPoiId === pid && target.drillTo) { open25dPanorama(target.drillTo.level, target.drillTo.id); return; }
         state.panoPoiId = pid;
-        render25dPanorama();
+        updatePanoPoiCardOnly(target);
       });
     });
 
-    var actsHtml = (selPoi.actions || []).slice(0, 2).map(function (a, i) {
-      return '<button type="button" class="pano-mini-btn' + (i === 0 ? ' active' : '') + '" data-ppact="' + i + '">' + escHtml(a.label) + '</button>';
-    }).join('');
-    panoPoiCard.innerHTML =
-      '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(selPoi.name) + '</div>' +
-      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">' + escHtml(selPoi.summary || '') + '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">' + actsHtml + '</div>';
-    panoPoiCard.querySelectorAll('[data-ppact]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var a = selPoi.actions[Number(b.getAttribute('data-ppact'))];
-        if (!a) return;
-        if (a.drillTo) { open25dPanorama(a.drillTo.level, a.drillTo.id); return; }
-        fillSimInput(a.text || '', a.label);
-      });
-    });
+    updatePanoPoiCardOnly(selPoi);
     applyPanoLighting();
+    setTimeout(function () { if (state.panoOpen) hydrateLazyPanoImgs(true); }, 1800);
   }
 
-  // 全景画板平移缩放手势
+  // 全景画板平移 + 真·双指捏合缩放 + 双击放大复位
+  var pPtrs = new Map();
   var pDrag = { on: false, sx: 0, sy: 0, cx: 0, cy: 0 };
+  var pPinch = { on: false, dist0: 0, scale0: 1, midX: 0, midY: 0, camX0: 0, camY0: 0 };
+  var pLastTap = 0;
+  function zoomPanoAt(clientX, clientY, targetScale) {
+    var r = panoStage.getBoundingClientRect();
+    var px = clientX - r.left, py = clientY - r.top;
+    var oldS = state.panoCam.scale;
+    var nextS = Math.max(state.panoCam.minScale, Math.min(state.panoCam.maxScale, targetScale));
+    var ratio = nextS / oldS;
+    state.panoCam.x = px - (px - state.panoCam.x) * ratio;
+    state.panoCam.y = py - (py - state.panoCam.y) * ratio;
+    state.panoCam.scale = nextS;
+    applyPanoCam();
+  }
   panoStage.addEventListener('pointerdown', function (e) {
     if (e.target.closest('.pano-pin')) return;
-    pDrag.on = true; pDrag.sx = e.clientX; pDrag.sy = e.clientY;
-    pDrag.cx = state.panoCam.x; pDrag.cy = state.panoCam.y;
-    panoStage.classList.add('is-dragging');
-    panoStage.setPointerCapture(e.pointerId);
+    pPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { panoStage.setPointerCapture(e.pointerId); } catch (_eP) {}
+    if (pPtrs.size === 2) {
+      var arr = Array.from(pPtrs.values());
+      pDrag.on = false;
+      pPinch.on = true;
+      pPinch.dist0 = Math.max(10, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
+      pPinch.scale0 = state.panoCam.scale;
+      var r = panoStage.getBoundingClientRect();
+      pPinch.midX = (arr[0].x + arr[1].x) / 2 - r.left;
+      pPinch.midY = (arr[0].y + arr[1].y) / 2 - r.top;
+      pPinch.camX0 = state.panoCam.x;
+      pPinch.camY0 = state.panoCam.y;
+    } else if (pPtrs.size === 1) {
+      var now = Date.now();
+      if (now - pLastTap < 280) {
+        pLastTap = 0;
+        var fitNow = Math.min(panoStage.clientWidth / BOARD_W, panoStage.clientHeight / BOARD_H);
+        if (state.panoCam.scale > fitNow * 1.9) resetPanoCam();
+        else zoomPanoAt(e.clientX, e.clientY, state.panoCam.scale * 1.65);
+        return;
+      }
+      pLastTap = now;
+      pDrag.on = true; pDrag.sx = e.clientX; pDrag.sy = e.clientY;
+      pDrag.cx = state.panoCam.x; pDrag.cy = state.panoCam.y;
+      panoStage.classList.add('is-dragging');
+    }
   });
   panoStage.addEventListener('pointermove', function (e) {
-    if (!pDrag.on) return;
-    state.panoCam.x = pDrag.cx + (e.clientX - pDrag.sx);
-    state.panoCam.y = pDrag.cy + (e.clientY - pDrag.sy);
-    applyPanoCam();
+    if (!pPtrs.has(e.pointerId)) return;
+    pPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pPinch.on && pPtrs.size >= 2) {
+      var arr = Array.from(pPtrs.values());
+      var dist = Math.max(10, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y));
+      var nextS = Math.max(state.panoCam.minScale, Math.min(state.panoCam.maxScale, pPinch.scale0 * (dist / pPinch.dist0)));
+      var ratio = nextS / pPinch.scale0;
+      var r = panoStage.getBoundingClientRect();
+      var curMidX = (arr[0].x + arr[1].x) / 2 - r.left;
+      var curMidY = (arr[0].y + arr[1].y) / 2 - r.top;
+      state.panoCam.scale = nextS;
+      state.panoCam.x = curMidX - (pPinch.midX - pPinch.camX0) * ratio;
+      state.panoCam.y = curMidY - (pPinch.midY - pPinch.camY0) * ratio;
+      applyPanoCam();
+    } else if (pDrag.on && pPtrs.size === 1) {
+      state.panoCam.x = pDrag.cx + (e.clientX - pDrag.sx);
+      state.panoCam.y = pDrag.cy + (e.clientY - pDrag.sy);
+      applyPanoCam();
+    }
   });
-  panoStage.addEventListener('pointerup', function () { pDrag.on = false; panoStage.classList.remove('is-dragging'); });
+  function endPanoPtr(e) {
+    pPtrs.delete(e.pointerId);
+    if (pPtrs.size < 2) pPinch.on = false;
+    if (pPtrs.size === 0) { pDrag.on = false; panoStage.classList.remove('is-dragging'); }
+  }
+  panoStage.addEventListener('pointerup', endPanoPtr);
+  panoStage.addEventListener('pointercancel', endPanoPtr);
+  var btnPanoHd = document.getElementById('btn-pano-hd');
+  if (btnPanoHd) {
+    btnPanoHd.addEventListener('click', function () {
+      state.panoHd = !state.panoHd;
+      if (state.panoOpen && state.panoMode !== 'SLOT') render25dPanorama();
+    });
+  }
   panoStage.addEventListener('wheel', function (e) {
     e.preventDefault();
     var r = panoStage.getBoundingClientRect();
@@ -2107,12 +2426,10 @@ function bootApp() {
   if (btnAmapFb) {
     btnAmapFb.addEventListener('click', function () {
       state.useAmapRoads = !state.useAmapRoads;
+      state.satProvider = state.useAmapRoads ? 'amap' : 'esri';
       btnAmapFb.classList.toggle('is-on', state.useAmapRoads);
-      if (map.isStyleLoaded() && map.getLayer('amap-roads-fallback')) {
-        map.setLayoutProperty('amap-roads-fallback', 'visibility', state.useAmapRoads ? 'visible' : 'none');
-      } else {
-        applyThemeAndLayers(true);
-      }
+      btnAmapFb.textContent = state.useAmapRoads ? '⚡ 国内极速' : '📡 国内极速';
+      applyThemeAndLayers(true);
     });
   }
   document.getElementById('btn-sat-lock').addEventListener('click', function () {
@@ -2135,6 +2452,7 @@ function bootApp() {
     state.selectedPlace = null;
     if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
     previewCard.classList.add('is-hidden');
+    document.body.classList.remove('has-preview-open');
     refreshMarkers();
   });
 
