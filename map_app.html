@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.0</title>
+<title>万界神豪 · 都市地图 v1.0.1</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -1500,7 +1500,8 @@ function bootApp() {
     } else if (z < 4.5) {
       stageBanner.classList.remove('is-hidden');
       var locSuffix = state.liveLocText ? (' · 存档位置：' + state.liveLocText) : '';
-      bannerText.textContent = '都市地图 v1.0.0 · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
+      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.1');
+      bannerText.textContent = '都市地图 ' + emVer + ' · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
     } else if (z < 6.4 && !state.forceSatellite) {
       stageBanner.classList.remove('is-hidden');
       bannerText.textContent = '卫星地球 ⇄ 全球统一中文矢量地图 无极过渡中';

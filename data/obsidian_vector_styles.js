@@ -4,12 +4,101 @@
   'use strict';
 
   // 全球统一纯中文优先标注表达式：严禁把 name:en 排在 name 前面（否则国内城镇会误显拼音 Fangxia/Beiganshan）
-  // 优先取 name:zh-Hans → name:zh → name:zh-Hant → name:nonlatin（自动剥离“中文 English”尾部英文）→ name
-  var ZH_NAME = ['coalesce', ['get', 'name:zh-Hans'], ['get', 'name:zh'], ['get', 'name:zh-Hant'], ['get', 'name:nonlatin'], ['get', 'name']];
-  var ZH_CITY_NAME = ZH_NAME;
+  // 双语模式保留原始降级顺序；纯中文模式严格校验汉字区（U+4E00–U+9FFF / U+3400–U+4DBF），彻底阻断阿拉伯语/阿姆哈拉语/西里尔/韩文谚文/日文假名/拉丁字母通过 name:nonlatin 或脏 name:zh 混入
+  var ZH_NAME_BILINGUAL = ['coalesce', ['get', 'name:zh-Hans'], ['get', 'name:zh'], ['get', 'name:zh-Hant'], ['get', 'name:nonlatin'], ['get', 'name']];
 
-  // 纯中文过滤条件：只保留含中文字段（name:zh*）或本地非拉丁文字（国内中文路名/镇名/商圈）的标注，彻底剔除纯英文/法文杂标
-  var HAS_ZH_FILTER = ['any', ['has', 'name:zh-Hans'], ['has', 'name:zh'], ['has', 'name:zh-Hant'], ['has', 'name:nonlatin']];
+  function isHanChar(chExpr) {
+    return [
+      'any',
+      ['all', ['>=', chExpr, '\u4e00'], ['<=', chExpr, '\u9fff']],
+      ['all', ['>=', chExpr, '\u3400'], ['<=', chExpr, '\u4dbf']]
+    ];
+  }
+
+  function isCleanZhChar(chExpr) {
+    return [
+      'any',
+      isHanChar(chExpr),
+      ['==', chExpr, ' '],
+      ['==', chExpr, '\u00b7'],
+      ['==', chExpr, '\u2022'],
+      ['==', chExpr, '\u30fb'],
+      ['==', chExpr, '-'],
+      ['==', chExpr, '('],
+      ['==', chExpr, ')'],
+      ['==', chExpr, '\uff08'],
+      ['==', chExpr, '\uff09'],
+      ['==', chExpr, '\u3001'],
+      ['==', chExpr, '\u2014'],
+      ['all', ['>=', chExpr, '0'], ['<=', chExpr, '9']]
+    ];
+  }
+
+  function makePureZhCheck(rawExpr, strictEdgesHan) {
+    var s = ['coalesce', rawExpr, ''];
+    var len = ['length', s];
+    var lastIdx = ['max', 0, ['-', len, 1]];
+    var c0 = ['slice', s, 0, 1];
+    var c1 = ['slice', s, ['min', 1, lastIdx], ['min', 2, len]];
+    var c2 = ['slice', s, ['min', 2, lastIdx], ['min', 3, len]];
+    var c3 = ['slice', s, ['min', 3, lastIdx], ['min', 4, len]];
+    var c4 = ['slice', s, ['min', 4, lastIdx], ['min', 5, len]];
+    var c5 = ['slice', s, ['min', 5, lastIdx], ['min', 6, len]];
+    var cMid = ['slice', s, ['floor', ['/', len, 2]], ['min', ['+', ['floor', ['/', len, 2]], 1], len]];
+    var cPrev = ['slice', s, ['max', 0, ['-', len, 2]], ['max', 1, ['-', len, 1]]];
+    var cLast = ['slice', s, lastIdx];
+    if (strictEdgesHan) {
+      // 用于 name:nonlatin：仅放行国内中文路名/区县/商圈（首尾必为汉字，且全采样位无外文/假名/阿拉伯/韩文/俄文/拉丁）
+      return [
+        'all',
+        ['>', len, 0],
+        isHanChar(c0),
+        isHanChar(cLast),
+        isCleanZhChar(c1),
+        isCleanZhChar(c2),
+        isCleanZhChar(c3),
+        isCleanZhChar(c4),
+        isCleanZhChar(c5),
+        isCleanZhChar(cMid),
+        isCleanZhChar(cPrev)
+      ];
+    }
+    // 用于 name:zh-Hans / name:zh / name:zh-Hant：兼容「南部区(厄立特里亚)」「104国道」，同时拦截脏外文标签
+    return [
+      'all',
+      ['>', len, 0],
+      ['any', isHanChar(c0), isHanChar(cLast), isHanChar(cMid)],
+      isCleanZhChar(c0),
+      isCleanZhChar(c1),
+      isCleanZhChar(c2),
+      isCleanZhChar(c3),
+      isCleanZhChar(c4),
+      isCleanZhChar(c5),
+      isCleanZhChar(cMid),
+      isCleanZhChar(cPrev),
+      isCleanZhChar(cLast)
+    ];
+  }
+
+  var IS_ZH_HANS = makePureZhCheck(['get', 'name:zh-Hans'], false);
+  var IS_ZH      = makePureZhCheck(['get', 'name:zh'], false);
+  var IS_ZH_HANT = makePureZhCheck(['get', 'name:zh-Hant'], false);
+  var IS_NL_ZH   = makePureZhCheck(['get', 'name:nonlatin'], true);
+
+  // 严格纯中文取值与过滤：彻底禁止非汉字外语（阿拉伯语/阿姆哈拉语/俄语/韩语/日文假名/英文等）穿透显示
+  var ZH_NAME_PURE = [
+    'case',
+    IS_ZH_HANS, ['get', 'name:zh-Hans'],
+    IS_ZH,      ['get', 'name:zh'],
+    IS_ZH_HANT, ['get', 'name:zh-Hant'],
+    IS_NL_ZH,   ['get', 'name:nonlatin'],
+    ''
+  ];
+
+  var HAS_ZH_FILTER = ['any', IS_ZH_HANS, IS_ZH, IS_ZH_HANT, IS_NL_ZH];
+  function getLabelField(pureZh) {
+    return pureZh ? ZH_NAME_PURE : ZH_NAME_BILINGUAL;
+  }
   function withZh(baseFilter, pureZh) {
     if (!pureZh) return baseFilter;
     if (!baseFilter) return HAS_ZH_FILTER;
@@ -280,6 +369,8 @@
     var category = (options && options.category) || 'all';
     var satProvider = (options && options.satProvider) || 'esri';
     var pureZh = options && typeof options.pureZh === 'boolean' ? options.pureZh : true;
+    var ZH_NAME = getLabelField(pureZh);
+    var ZH_CITY_NAME = ZH_NAME;
     var p = PALETTES[theme] || PALETTES.obsidian;
 
     // 卫星地球层透明度：默认 Z0~Z4.4 为 100% 真实太空卫星地球，Z4.4~Z6.4 无极渐隐过渡到全球统一矢量地图
