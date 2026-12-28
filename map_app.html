@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.6</title>
+<title>万界神豪 · 都市地图 v1.0.7</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -511,10 +511,10 @@
   .drawer-head { font-size: 12px; font-weight: 500; color: var(--gold); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .drawer-head > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
   .drawer-txt { font-size: 12px; line-height: 1.55; color: var(--text-sec); margin: 0; }
-  .floating-popover::-webkit-scrollbar, .preview-drawer::-webkit-scrollbar, .route-steps-drawer::-webkit-scrollbar { width: 5px; height: 5px; }
-  .floating-popover::-webkit-scrollbar-track, .preview-drawer::-webkit-scrollbar-track, .route-steps-drawer::-webkit-scrollbar-track { background: transparent; }
-  .floating-popover::-webkit-scrollbar-thumb, .preview-drawer::-webkit-scrollbar-thumb, .route-steps-drawer::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
-  .floating-popover, .preview-drawer, .route-steps-drawer { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  .floating-popover::-webkit-scrollbar, .preview-drawer::-webkit-scrollbar, .route-steps-drawer::-webkit-scrollbar, .pano-slot-layer::-webkit-scrollbar { width: 5px; height: 5px; }
+  .floating-popover::-webkit-scrollbar-track, .preview-drawer::-webkit-scrollbar-track, .route-steps-drawer::-webkit-scrollbar-track, .pano-slot-layer::-webkit-scrollbar-track { background: transparent; }
+  .floating-popover::-webkit-scrollbar-thumb, .preview-drawer::-webkit-scrollbar-thumb, .route-steps-drawer::-webkit-scrollbar-thumb, .pano-slot-layer::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  .floating-popover, .preview-drawer, .route-steps-drawer, .pano-slot-layer { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
   .drawer-act-btn {
     appearance: none; width: 100%; text-align: left;
     border: 1px solid var(--border-soft); background: var(--glass); color: var(--text);
@@ -847,6 +847,63 @@
   }
   .slot-mini-btn:hover { background: rgba(230, 194, 120, 0.22); border-color: #e6c278; }
   .slot-mini-btn:disabled { opacity: 0.55; cursor: wait; }
+  .slot-style-row {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  }
+  .slot-style-btn {
+    appearance: none; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04); color: #cbd5e1; padding: 8px 12px;
+    text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease), color 0.14s var(--ease);
+  }
+  .slot-style-btn:hover { border-color: rgba(230, 194, 120, 0.45); color: #f2f4f8; }
+  .slot-style-btn.active { border-color: #e6c278; background: rgba(230, 194, 120, 0.14); color: #ffe2a3; }
+  .slot-style-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .slot-style-desc { font-size: 11px; color: #94a3b8; line-height: 1.35; }
+  .slot-style-btn.active .slot-style-desc { color: #e6c278; opacity: 0.9; }
+  .slot-ref-panel {
+    display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+    background: rgba(7, 11, 18, 0.62);
+  }
+  .slot-ref-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .slot-ref-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .slot-ref-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  }
+  @media (max-width: 600px) { .slot-ref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .slot-ref-item {
+    position: relative; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+    background: rgba(15, 22, 34, 0.85); overflow: hidden; cursor: pointer;
+    display: flex; flex-direction: column; opacity: 0.56;
+    transition: border-color 0.14s var(--ease), opacity 0.14s var(--ease);
+  }
+  .slot-ref-item.is-selected { border-color: #e6c278; opacity: 1; }
+  .slot-ref-thumb {
+    width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #0a0f18;
+  }
+  .slot-ref-badge {
+    position: absolute; top: 6px; left: 6px; padding: 2px 6px; border-radius: 4px;
+    font-size: 10px; font-weight: 600; background: rgba(10, 14, 22, 0.86); color: #e6c278;
+    border: 1px solid rgba(230, 194, 120, 0.35);
+  }
+  .slot-ref-check {
+    position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 5px;
+    display: grid; place-items: center;
+    background: rgba(10, 14, 22, 0.82); color: transparent; border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+  .slot-ref-item.is-selected .slot-ref-check { background: #e6c278; color: #161108; border-color: #e6c278; }
+  .slot-ref-del {
+    position: absolute; bottom: 42px; right: 6px; appearance: none; border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(10, 14, 22, 0.88); color: #fca5a5; border-radius: 4px;
+    width: 20px; height: 20px; font-size: 11px; cursor: pointer; display: grid; place-items: center;
+  }
+  .slot-ref-meta { padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .slot-ref-name { font-size: 11.5px; font-weight: 500; color: #eef1f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot-ref-src { font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot-ref-note { font-size: 11.5px; color: #94a3b8; line-height: 1.45; }
   .slot-research-box {
     display: flex; flex-direction: column; gap: 6px; padding: 9px 11px;
     border: 1px solid rgba(134, 239, 172, 0.28); border-radius: 10px;
@@ -1211,7 +1268,7 @@
       <div class="mini-util-row">
         <button type="button" class="util-chip is-on" id="btn-to-globe"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>地球仪</span></button>
         <button type="button" class="util-chip is-on" id="btn-pure-zh" title="开启后隐藏无中文译名的英文/外文杂标"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6m-7 0 6-6 2-3M2 5h12M7 2h1m14 20-5-10-5 10m2-4h6"/></svg><span>纯中文</span></button>
-        <button type="button" class="util-chip" id="btn-sat-lock"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 7 4 4m-9 1 4 4M4 11l3-3 6 6-3 3-6-6Zm10-7 3-3 4 4-3 3-4-4ZM2 22a6 6 0 0 1 6-6"/></svg><span>卫星底图</span></button>
+        <button type="button" class="util-chip is-on" id="btn-sat-lock"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 7 4 4m-9 1 4 4M4 11l3-3 6 6-3 3-6-6Zm10-7 3-3 4 4-3 3-4-4ZM2 22a6 6 0 0 1 6-6"/></svg><span>卫星底图</span></button>
         <button type="button" class="util-chip" id="btn-amap-fallback" title="国内直连 OpenFreeMap 较慢时开启高德中文路网兜底"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9m14.2 0c3.9 3.9 3.9 10.3 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4m8.4 0a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="1.5"/></svg><span>国内兜底</span></button>
         <button type="button" class="util-chip" id="btn-imggen-cfg" title="配置 Banana 或智绘姬 2.5D 生图通道"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span>生图配置</span></button>
         <button type="button" class="util-chip" id="btn-narrow">宽屏</button>
@@ -1231,7 +1288,7 @@
 
     <!-- 右下：缩放与实时定位控制栈 -->
     <div class="hud-br">
-      <div class="zoom-lvl" id="zoom-lvl">Z12.8</div>
+      <div class="zoom-lvl" id="zoom-lvl">Z16.5</div>
       <div class="zoom-stack">
         <button type="button" class="zoom-btn" id="btn-zoom-in" aria-label="放大"><svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" class="zoom-btn" id="btn-zoom-out" aria-label="缩小"><svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
@@ -1465,7 +1522,20 @@
             </label>
             <div class="cfg-field">
               <label class="cfg-label" for="cfg-text-sys-prompt">额外编词补充规则（可选）</label>
-              <textarea class="cfg-textarea" id="cfg-text-sys-prompt" placeholder="留空使用内置 2.5D 建筑航拍编词规则；可补充你偏好的画风或镜头细节" spellcheck="false"></textarea>
+              <textarea class="cfg-textarea" id="cfg-text-sys-prompt" placeholder="留空使用内置实景建筑航拍/照片编词规则；可补充你偏好的镜头细节" spellcheck="false"></textarea>
+            </div>
+            <div class="cfg-note-box">
+              <strong>国内普通地点实拍增强（选填，留空完全不影响用）：</strong>默认已自动启用免费高清卫星布局图 + 维基实拍图 + 弹窗 Ctrl+V 粘贴参考图；若你持有个人免费 Key，填上后可自动抓取国内商场/公园实拍与百度地面街景（仅存本机浏览器）。
+            </div>
+            <div class="cfg-row">
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-amap-key">高德 Web 服务 Key（选填）</label>
+                <input class="cfg-input" id="cfg-amap-key" type="password" placeholder="用于自动抓国内 POI 实拍照片" autocomplete="new-password" spellcheck="false" />
+              </div>
+              <div class="cfg-field">
+                <label class="cfg-label" for="cfg-baidu-ak">百度全景静态图 AK（选填）</label>
+                <input class="cfg-input" id="cfg-baidu-ak" type="password" placeholder="用于自动抓国内道路街景实拍" autocomplete="new-password" spellcheck="false" />
+              </div>
             </div>
           </section>
         </div>
@@ -1559,6 +1629,7 @@
     'data/modern_4level_data.js',
     'data/global_25d_scenes.js',
     'data/cn_global_geo_index.js',
+    'data/real_photo_grounder.js',
     'data/image_gen_bridge.js',
     'data/obsidian_vector_styles.js'
   ];
@@ -1584,6 +1655,7 @@ function bootApp() {
   var DATA_25D = window.__SHN_MODERN_4LEVEL_DATA__;
   var GLOBAL_25D = window.__SHN_GLOBAL_25D__;
   var GEO = window.__SHN_GEO_INDEX__ || null;
+  var GROUND = window.__SHN_REAL_PHOTO_GROUNDER__ || null;
   var STYLES = window.__SHN_OBSIDIAN_STYLES__;
   var IMG_GEN = window.__SHN_EARTH_IMG_GEN__ || null;
   if (!WORLD || !DATA_25D || !GLOBAL_25D || !STYLES || !window.maplibregl) return;
@@ -1605,6 +1677,7 @@ function bootApp() {
     chevUp: '<path d="m18 15-6-6-6 6"/>',
     arrowRight: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
     sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>'
   };
   function icoSvg(name, extraCls) {
@@ -1656,7 +1729,7 @@ function bootApp() {
   var DEFAULT_LIVE_POS = (GEO && GEO.DEFAULT_PROVISIONAL)
     ? Object.assign({}, GEO.DEFAULT_PROVISIONAL)
     : {
-        lon: 121.4844, lat: 31.2317, zoom: 12.8, radiusKm: 1.5,
+        lon: 121.4882, lat: 31.2378, zoom: 16.5, radiusKm: 0.18,
         granularity: 'provisional', source: 'provisional_default',
         cityId: 'shanghai', placeId: 'spot_bund', cityName: '上海',
         districtName: '黄浦区', displayLabel: '上海·黄浦区（暂定）',
@@ -1695,7 +1768,7 @@ function bootApp() {
     routeLoading: false,
     routeError: '',
     category: 'all',       // 'all' | 'landmark' | 'leisure' | 'culture' | 'shopping' | 'business'
-    forceSatellite: false,
+    forceSatellite: true,
     narrow: false,
     selectedPlace: null,   // curated place object OR synthetic native/search/live-user object
     expandedDetail: false,
@@ -1716,6 +1789,8 @@ function bootApp() {
     panoCustom: null,
     slotPrompts: {},
     slotResearched: {},
+    slotRefs: {},
+    slotRefLoading: {},
     slotBusy: false,
     slotOpenToken: 0
   };
@@ -1924,7 +1999,7 @@ function bootApp() {
     opts = opts || {};
     if (typeof map === 'undefined' || !map) return;
     var res = state.liveResolved || DEFAULT_LIVE_POS;
-    var z = Math.max(11.6, Math.min(15.2, Number(res.zoom) || 12.8));
+    var z = Math.max(11.6, Math.min(17.2, Number(res.zoom) || 16.5));
     state.userDraggedSinceLiveFocus = false;
     state.lastFocusedLiveKey = state.liveLocKey || (res.displayLabel + '@' + res.lon.toFixed(4) + ',' + res.lat.toFixed(4));
     if (opts.instant) {
@@ -1954,16 +2029,22 @@ function bootApp() {
     var okFinal = !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(hit.lon, hit.lat, baseRes);
     if (!okFinal) return;
 
-    var refinedZoom = Math.max(baseRes.zoom || 12.8, hit.zoom || 13.4);
+    var refinedZoom = Math.max(baseRes.zoom || 16.5, hit.zoom || 16.5);
+    var nextCity = hit.cityName || baseRes.cityName || '';
+    var nextDist = hit.districtName || baseRes.districtName || '';
+    var cleanTitle = [nextCity.replace(/市$/, ''), (hit.name || nextDist).replace(/区$/, '')]
+      .filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx; })
+      .join('·') || (baseRes.displayLabel || '').replace(/（暂定上海）/g, '');
     var refined = Object.assign({}, baseRes, {
       lon: hit.lon,
       lat: hit.lat,
-      zoom: Math.min(14.4, refinedZoom),
-      radiusKm: hit.radiusKm || 0.85,
+      zoom: Math.min(16.7, refinedZoom),
+      radiusKm: hit.radiusKm || 0.16,
       granularity: hit.granularity || baseRes.granularity,
       source: 'online_geocode',
-      cityName: hit.cityName || baseRes.cityName,
-      districtName: hit.districtName || baseRes.districtName,
+      cityName: nextCity,
+      districtName: nextDist,
+      displayLabel: cleanTitle || baseRes.displayLabel,
       needsGeocode: false
     });
     state.liveResolved = refined;
@@ -2844,7 +2925,7 @@ function bootApp() {
       stageBanner.classList.remove('is-hidden');
       var locName = (state.liveResolved && state.liveResolved.displayLabel) || state.liveLocText;
       var locSuffix = locName ? (' · 当前：' + locName) : '';
-      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.6');
+      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.7');
       bannerText.textContent = '都市地图 ' + emVer + ' · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
     } else if (z < 6.4 && !state.forceSatellite) {
       stageBanner.classList.remove('is-hidden');
@@ -3471,8 +3552,10 @@ function bootApp() {
   }
 
   function getDefaultPrompt(place, kind) {
+    var cfg = IMG_GEN ? IMG_GEN.getConfig() : null;
+    var styleMode = (cfg && cfg.renderStyle) || 'faithful_25d';
     if (IMG_GEN && typeof IMG_GEN.buildDefaultPrompts === 'function') {
-      var prompts = IMG_GEN.buildDefaultPrompts(place, place && place.cityId ? CITIES[place.cityId] : null, place && COUNTRY_MAP[place.country]);
+      var prompts = IMG_GEN.buildDefaultPrompts(place, place && place.cityId ? CITIES[place.cityId] : null, place && COUNTRY_MAP[place.country], styleMode);
       if (prompts && prompts[kind]) return prompts[kind];
     }
     var loc = place ? place.name : 'Landmark';
@@ -3598,30 +3681,212 @@ function bootApp() {
     });
   }
 
+  function getSelectedSlotRefs(placeId) {
+    var list = state.slotRefs[placeId];
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (r) { return r && r.selected !== false && r.dataUrl; });
+  }
+
+  function addManualSlotRef(placeId, dataUrl, label) {
+    if (!placeId || !dataUrl || !/^data:image\//i.test(dataUrl)) return;
+    var cur = Array.isArray(state.slotRefs[placeId]) ? state.slotRefs[placeId].slice() : [];
+    cur.unshift({
+      id: 'ref_user_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      kind: 'user_photo',
+      role: 'appearance',
+      label: String(label || '手动粘贴实拍图'),
+      source: '玩家实拍参考',
+      dataUrl: dataUrl,
+      previewUrl: dataUrl,
+      selected: true
+    });
+    // 若总数超过 4 张，仅自动取消最尾非卫星项的选中，不擅自删除
+    var selCount = 0;
+    cur.forEach(function (r) {
+      if (r.selected !== false) {
+        selCount++;
+        if (selCount > 3) r.selected = false;
+      }
+    });
+    state.slotRefs[placeId] = cur.slice(0, 6);
+    if (state.panoOpen && state.panoMode === 'SLOT' && state.panoPlace && state.panoPlace.id === placeId) {
+      renderSlotRefStrip(state.panoPlace);
+    }
+  }
+
+  async function loadSlotReferences(place, forceRefresh) {
+    if (!place || !GROUND || typeof GROUND.gatherRealReferences !== 'function') return [];
+    if (!forceRefresh && Array.isArray(state.slotRefs[place.id]) && state.slotRefs[place.id].length) {
+      renderSlotRefStrip(place);
+      return state.slotRefs[place.id];
+    }
+    var token = state.slotOpenToken;
+    state.slotRefLoading[place.id] = true;
+    renderSlotRefStrip(place);
+    var cfg = IMG_GEN ? IMG_GEN.getConfig() : null;
+    var cityObj = place.cityId ? CITIES[place.cityId] : null;
+    var coObj = COUNTRY_MAP[place.country] || null;
+    try {
+      var res = await GROUND.gatherRealReferences({
+        place: place,
+        cityObj: cityObj,
+        countryObj: coObj,
+        satZoom: 17,
+        preferredSatProvider: state.satProvider === 'amap' ? 'amap' : 'esri',
+        photoSources: cfg && cfg.photoSources ? cfg.photoSources : null,
+        hostFetchImage: IMG_GEN && typeof IMG_GEN.hostFetchImage === 'function' ? IMG_GEN.hostFetchImage : null
+      });
+      state.slotRefLoading[place.id] = false;
+      // 保留玩家已手贴的实拍图，置于最前
+      var prevManual = (state.slotRefs[place.id] || []).filter(function (r) { return r && r.kind === 'user_photo'; });
+      var merged = prevManual.concat((res && Array.isArray(res.refs)) ? res.refs : []);
+      var selCount = 0;
+      merged.forEach(function (r) {
+        if (r.selected !== false) {
+          selCount++;
+          if (selCount > 3) r.selected = false;
+        }
+      });
+      state.slotRefs[place.id] = merged;
+      if (token === state.slotOpenToken && state.panoOpen && state.panoMode === 'SLOT' && state.panoScopeId === place.id) {
+        renderSlotRefStrip(place);
+      }
+      return merged;
+    } catch (_eRef) {
+      state.slotRefLoading[place.id] = false;
+      if (token === state.slotOpenToken && state.panoOpen && state.panoMode === 'SLOT' && state.panoScopeId === place.id) {
+        renderSlotRefStrip(place);
+      }
+      return state.slotRefs[place.id] || [];
+    }
+  }
+
+  function renderSlotRefStrip(place) {
+    var box = document.getElementById('slot-ref-panel');
+    if (!box || !place) return;
+    var list = Array.isArray(state.slotRefs[place.id]) ? state.slotRefs[place.id] : [];
+    var loading = Boolean(state.slotRefLoading[place.id]);
+    var selCount = list.filter(function (r) { return r && r.selected !== false; }).length;
+    var cfg = IMG_GEN ? IMG_GEN.getConfig() : null;
+    var isZhj = Boolean(cfg && cfg.provider === 'zhihuiji');
+
+    var gridHtml = '';
+    if (loading && !list.length) {
+      gridHtml = '<div class="slot-ref-note">正在实时拼接目标点 Z17 高清卫星正射图并检索公开实拍照片…</div>';
+    } else if (!list.length) {
+      gridHtml = '<div class="slot-ref-note">暂未抓到自动参考图。可点右侧「重新抓取」或直接 Ctrl+V 粘贴/上传一张该地点的真实照片。</div>';
+    } else {
+      gridHtml = '<div class="slot-ref-grid">' + list.map(function (r, idx) {
+        var roleTag = r.kind === 'satellite' ? '卫星布局锁' : (r.kind === 'user_photo' ? '手动实拍' : '公开实拍');
+        var isSel = r.selected !== false;
+        return '<div class="slot-ref-item' + (isSel ? ' is-selected' : '') + '" data-ref-idx="' + idx + '" title="点击勾选或取消参与生图（最多同时选 3 张）">' +
+          '<img class="slot-ref-thumb" src="' + escHtml(r.previewUrl || r.dataUrl) + '" alt="' + escHtml(r.label) + '" />' +
+          '<span class="slot-ref-badge">' + escHtml(roleTag) + '</span>' +
+          '<span class="slot-ref-check" aria-hidden="true">' + (isSel ? icoSvg('check', 'is-sm') : '') + '</span>' +
+          (r.kind === 'user_photo' ? '<button type="button" class="slot-ref-del" data-ref-del="' + idx + '" title="移除此手动参考图">×</button>' : '') +
+          '<div class="slot-ref-meta"><div class="slot-ref-name">' + escHtml(r.label) + '</div><div class="slot-ref-src">' + escHtml(r.source || '') + '</div></div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    var channelNote = isZhj
+      ? '当前通道为智绘姬（纯文生图总线）：已选参考图会先由多模态文本模型看图拆解真实建筑细节；切至 Banana 多模态通道可直接传多图锁定实景。'
+      : '生图时将把已勾选的实景图直接传给多模态文本模型与 Banana（最多 3 张）：卫星图锁道路与建筑布局，实拍图锁真实外立面。支持直接按 Ctrl+V 粘贴截图。';
+
+    box.innerHTML =
+      '<div class="slot-ref-head">' +
+        '<span class="slot-label">实景视觉参考（已选 ' + selCount + ' / ' + list.length + ' 张）</span>' +
+        '<div class="slot-ref-actions">' +
+          '<button type="button" class="slot-mini-btn" id="slot-ref-upload">+ 上传实拍图</button>' +
+          '<button type="button" class="slot-mini-btn" id="slot-ref-refresh"' + (loading ? ' disabled' : '') + '>' + (loading ? '抓取中…' : '重新抓取') + '</button>' +
+          '<input type="file" id="slot-ref-file" accept="image/*" style="display:none;" />' +
+        '</div>' +
+      '</div>' +
+      gridHtml +
+      '<div class="slot-ref-note">' + escHtml(channelNote) + '</div>';
+
+    var upBtn = document.getElementById('slot-ref-upload');
+    var fileIn = document.getElementById('slot-ref-file');
+    if (upBtn && fileIn) {
+      upBtn.addEventListener('click', function () { fileIn.click(); });
+      fileIn.addEventListener('change', function () {
+        var f = fileIn.files && fileIn.files[0];
+        if (!f || !GROUND) return;
+        GROUND.compressBlobOrFileToDataUrl(f, 1024, 0.85).then(function (dUrl) {
+          addManualSlotRef(place.id, dUrl, f.name.replace(/\.[^.]+$/, '').slice(0, 22) || '本地实拍参考');
+          setSlotStatus('已添加本地实拍参考图，出图时将按最高权重匹配真实外观。', 'ok');
+        }).catch(function (err) {
+          setSlotStatus('读取图片失败：' + ((err && err.message) || err), 'error');
+        });
+      });
+    }
+    var refBtn = document.getElementById('slot-ref-refresh');
+    if (refBtn) refBtn.addEventListener('click', function () { loadSlotReferences(place, true); });
+
+    box.querySelectorAll('[data-ref-del]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var i = Number(btn.getAttribute('data-ref-del'));
+        if (!Array.isArray(state.slotRefs[place.id])) return;
+        state.slotRefs[place.id].splice(i, 1);
+        renderSlotRefStrip(place);
+      });
+    });
+    box.querySelectorAll('[data-ref-idx]').forEach(function (card) {
+      card.addEventListener('click', function () {
+        var i = Number(card.getAttribute('data-ref-idx'));
+        var arr = state.slotRefs[place.id];
+        if (!Array.isArray(arr) || !arr[i]) return;
+        var nextSel = arr[i].selected === false;
+        if (nextSel) {
+          var curSel = arr.filter(function (x) { return x && x.selected !== false; }).length;
+          if (curSel >= 3) {
+            setSlotStatus('最多同时勾选 3 张实景参考图（请先取消 1 张再勾选）。', '');
+            return;
+          }
+        }
+        arr[i].selected = nextSel;
+        renderSlotRefStrip(place);
+      });
+    });
+  }
+
   function renderSlotCard(place) {
     var cityObj = place.cityId ? CITIES[place.cityId] : null;
     var coObj = COUNTRY_MAP[place.country];
     var region = [(coObj ? coObj.name : ''), (cityObj ? cityObj.name : ''), (place.zone || '')].filter(Boolean).join(' · ') || '全球坐标';
     var lat = Number(place.lat), lon = Number(place.lon);
     var coord = (isFinite(lat) && isFinite(lon)) ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '坐标待补充';
+    var cfg = IMG_GEN ? IMG_GEN.getConfig() : null;
+    var renderStyle = (cfg && cfg.renderStyle) || 'faithful_25d';
     if (!state.slotPrompts[place.id]) state.slotPrompts[place.id] = getDefaultPrompt(place, 'day');
     var hint = getSlotInitialHint();
-    var cfg = IMG_GEN ? IMG_GEN.getConfig() : null;
     var textOn = Boolean(cfg && cfg.textModel && cfg.textModel.enabled);
     var resRec = state.slotResearched[place.id] || null;
     var resHtml = buildResearchBoxHtml(resRec);
-    var primaryBtnText = (textOn && !resRec) ? '联网编词并生成 2.5D（日图）' : '生成 2.5D 实景（日图）';
+    var primaryBtnText = (textOn && !resRec) ? '看图考据并生成实景（日图）' : '按实景参考生成（日图）';
 
     panoSlotLayer.innerHTML =
-      '<div class="slot-inner"><section class="slot-card" aria-label="2.5D 实景待绘槽位">' +
-        '<div class="slot-eyebrow">2.5D 实景待绘 · 原生 1:1 槽位</div>' +
+      '<div class="slot-inner"><section class="slot-card" aria-label="实景待绘槽位">' +
+        '<div class="slot-eyebrow">实景视觉锚定待绘 · 照片级还原</div>' +
         '<h2 class="slot-title">' + escHtml(place.name) + '</h2>' +
         '<div class="slot-meta">' + escHtml(region) + ' · 经纬度 ' + escHtml(coord) + '</div>' +
-        '<p class="slot-summary">' + escHtml(place.summary || '这里已经接入全球中文地图坐标，还没有专属 2.5D 实景。系统将先由文本模型按地点与名称联网搜索并编写提示词，再交给生图模型绘制。') + '</p>' +
+        '<p class="slot-summary">' + escHtml(place.summary || '系统将自动抓取目标点高清卫星布局图与公开实拍照片（也可直接 Ctrl+V 粘贴真图），先看图提炼特征再生成高还原实景。') + '</p>' +
         '<button type="button" class="slot-channel-btn" id="slot-channel-pill">当前出图链路：' + escHtml(getProviderLabel()) + ' · 点击配置</button>' +
+        '<div class="slot-style-row" role="group" aria-label="出图画面风格">' +
+          '<button type="button" class="slot-style-btn' + (renderStyle === 'faithful_25d' ? ' active' : '') + '" data-slot-style="faithful_25d">' +
+            '<span class="slot-style-title">忠实实景 2.5D 航拍</span>' +
+            '<span class="slot-style-desc">45° 鸟瞰，去玩具滤镜，按卫星与实拍严格还原建筑与街道</span>' +
+          '</button>' +
+          '<button type="button" class="slot-style-btn' + (renderStyle === 'photoreal_street' ? ' active' : '') + '" data-slot-style="photoreal_street">' +
+            '<span class="slot-style-title">高拟真写实照片</span>' +
+            '<span class="slot-style-desc">35mm 真实相机质感，贴近现实街景与低空航拍实景照片</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="slot-ref-panel" id="slot-ref-panel"></div>' +
         '<div class="slot-prompt-head">' +
-          '<label class="slot-label" for="slot-prompt">英文 2.5D 提示词（出图前自动联网编词，也可先试编微调）</label>' +
-          '<button type="button" class="slot-mini-btn" id="slot-research-btn">仅联网搜图编词</button>' +
+          '<label class="slot-label" for="slot-prompt">英文实景提示词（出图前自动看图编词，也可先试编微调）</label>' +
+          '<button type="button" class="slot-mini-btn" id="slot-research-btn">仅看图搜图编词</button>' +
         '</div>' +
         '<div class="slot-research-box' + (resHtml ? '' : ' is-hidden') + '" id="slot-research-box" aria-live="polite">' + resHtml + '</div>' +
         '<textarea class="slot-prompt" id="slot-prompt" spellcheck="false" autocomplete="off">' + escHtml(state.slotPrompts[place.id]) + '</textarea>' +
@@ -3637,6 +3902,23 @@ function bootApp() {
         '</div>' +
       '</section></div>';
 
+    panoSlotLayer.querySelectorAll('[data-slot-style]').forEach(function (sb) {
+      sb.addEventListener('click', function () {
+        var nextStyle = sb.getAttribute('data-slot-style');
+        if (!nextStyle || !IMG_GEN) return;
+        IMG_GEN.setConfig({ renderStyle: nextStyle });
+        panoSlotLayer.querySelectorAll('[data-slot-style]').forEach(function (x) {
+          x.classList.toggle('active', x.getAttribute('data-slot-style') === nextStyle);
+        });
+        // 若用户还没触发过编词，顺手更新默认提示词以匹配风格
+        if (!state.slotResearched[place.id]) {
+          state.slotPrompts[place.id] = getDefaultPrompt(place, 'day');
+          var pe = document.getElementById('slot-prompt');
+          if (pe) pe.value = state.slotPrompts[place.id];
+        }
+      });
+    });
+
     var promptEl = document.getElementById('slot-prompt');
     if (promptEl) promptEl.addEventListener('input', function () { state.slotPrompts[place.id] = promptEl.value; });
     var researchBtn = document.getElementById('slot-research-btn');
@@ -3651,6 +3933,9 @@ function bootApp() {
     if (demoBund) demoBund.addEventListener('click', function () { open25dPanorama('L4', 'bund'); });
     var demoLjz = document.getElementById('slot-go-ljz');
     if (demoLjz) demoLjz.addEventListener('click', function () { open25dPanorama('L4', 'lujiazui'); });
+
+    renderSlotRefStrip(place);
+    loadSlotReferences(place, false);
   }
 
   function open25dPanorama(mode, scopeId, focusPoiId) {
@@ -4020,14 +4305,21 @@ function bootApp() {
     setPanoActionBusy(true);
     setSlotStatus('正在由文本模型（' + cfg.textModel.model + '）联网检索「' + place.name + '」并编写 2.5D 提示词…', '');
     try {
+      var activeRefs = getSelectedSlotRefs(place.id);
+      if (!activeRefs.length && GROUND) {
+        await loadSlotReferences(place, false);
+        activeRefs = getSelectedSlotRefs(place.id);
+      }
       var res = await IMG_GEN.researchAndBuildPrompt({
         place: place,
         cityObj: cityObj,
         countryObj: coObj,
         mode: 'day',
+        renderStyle: cfg.renderStyle || 'faithful_25d',
+        refImages: activeRefs,
         config: cfg,
         onProgress: function (msg) {
-          if (token === state.slotOpenToken) setSlotStatus(String(msg || '正在联网编词…'), '');
+          if (token === state.slotOpenToken) setSlotStatus(String(msg || '正在看图并联网编词…'), '');
         }
       });
       setPanoActionBusy(false);
@@ -4078,11 +4370,18 @@ function bootApp() {
     );
 
     try {
+      var activeRefs = getSelectedSlotRefs(place.id);
+      if (!activeRefs.length && GROUND) {
+        await loadSlotReferences(place, false);
+        activeRefs = getSelectedSlotRefs(place.id);
+      }
       var res = await IMG_GEN.generateWithPipeline({
         place: place,
         cityObj: cityObj,
         countryObj: coObj,
         mode: 'day',
+        renderStyle: cfg.renderStyle || 'faithful_25d',
+        refImages: activeRefs,
         prompt: prompt,
         config: cfg,
         skipTextModel: Boolean(!textOn || alreadyResearched),
@@ -4184,11 +4483,18 @@ function bootApp() {
     setPanoActionBusy(true);
     setCustomStatus(useText ? '1/2 正在重新由文本模型联网编词并重绘日图…' : '正在按提示词重绘日图…', '');
     try {
+      var regenRefs = getSelectedSlotRefs(place.id);
+      if (!regenRefs.length && GROUND) {
+        await loadSlotReferences(place, false);
+        regenRefs = getSelectedSlotRefs(place.id);
+      }
       var res = await IMG_GEN.generateWithPipeline({
         place: place,
         cityObj: cityObj,
         countryObj: coObj,
         mode: 'day',
+        renderStyle: cfg.renderStyle || 'faithful_25d',
+        refImages: regenRefs,
         prompt: fallbackDayPrompt,
         config: cfg,
         skipTextModel: !useText,
@@ -4841,6 +5147,11 @@ function bootApp() {
     document.getElementById('cfg-text-timeout').value = t.timeoutSec || 90;
     document.getElementById('cfg-text-st-proxy').checked = Boolean(t.useStProxy);
     document.getElementById('cfg-text-sys-prompt').value = t.customSystemPrompt || '';
+    var ps = cfg.photoSources || {};
+    var amapIn = document.getElementById('cfg-amap-key');
+    if (amapIn) amapIn.value = ps.amapKey || '';
+    var baiduIn = document.getElementById('cfg-baidu-ak');
+    if (baiduIn) baiduIn.value = ps.baiduAk || '';
     textFetchedModels = Array.isArray(t.models) ? t.models.slice() : [];
     var tFilter = document.getElementById('cfg-text-model-filter');
     if (tFilter) tFilter.value = '';
@@ -4885,6 +5196,10 @@ function bootApp() {
         useStProxy: document.getElementById('cfg-text-st-proxy').checked,
         timeoutSec: isFinite(tt) ? tt : 90,
         customSystemPrompt: document.getElementById('cfg-text-sys-prompt').value.trim()
+      },
+      photoSources: {
+        amapKey: (document.getElementById('cfg-amap-key') ? document.getElementById('cfg-amap-key').value.trim() : ''),
+        baiduAk: (document.getElementById('cfg-baidu-ak') ? document.getElementById('cfg-baidu-ak').value.trim() : '')
       }
     };
   }
@@ -5250,6 +5565,27 @@ function bootApp() {
     }).observe(previewCard);
   }
 
+  window.addEventListener('paste', function (e) {
+    if (!state.panoOpen || state.panoMode !== 'SLOT' || !state.panoPlace || !GROUND) return;
+    var items = e.clipboardData && e.clipboardData.items;
+    if (!items || !items.length) return;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.indexOf('image/') === 0) {
+        var blob = items[i].getAsFile();
+        if (!blob) continue;
+        e.preventDefault();
+        var pid = state.panoPlace.id;
+        GROUND.compressBlobOrFileToDataUrl(blob, 1024, 0.85).then(function (dUrl) {
+          addManualSlotRef(pid, dUrl, '剪贴板实拍图');
+          setSlotStatus('已从剪贴板粘贴实拍参考图，出图时将按最高权重还原真实外观。', 'ok');
+        }).catch(function (err) {
+          setSlotStatus('粘贴图片失败：' + ((err && err.message) || err), 'error');
+        });
+        break;
+      }
+    }
+  });
+
   // 自动化校验与截图控制接口
   window.__SHN_GLOBE_API__ = {
     isReady: function () { return Boolean(map && map.isStyleLoaded()); },
@@ -5258,6 +5594,18 @@ function bootApp() {
     openLiveUserCard: function () { return openLiveUserCard(false); },
     planRouteTo: function (dest, mode) { return planRouteTo(dest, mode); },
     clearRoute: function () { return clearRoute(); },
+    loadSlotReferences: function (place, force) { return loadSlotReferences(place || state.panoPlace, Boolean(force)); },
+    getSlotRefs: function (placeId) { return (state.slotRefs[placeId || (state.panoPlace && state.panoPlace.id)] || []).slice(); },
+    addManualSlotRef: function (placeId, dataUrl, label) { return addManualSlotRef(placeId || (state.panoPlace && state.panoPlace.id), dataUrl, label); },
+    buildBananaPreview: function (placeId) {
+      var pid = placeId || (state.panoPlace && state.panoPlace.id);
+      if (!IMG_GEN || typeof IMG_GEN.buildBananaRequestBody !== 'function') return null;
+      return IMG_GEN.buildBananaRequestBody({
+        prompt: state.slotPrompts[pid] || 'Test prompt',
+        mode: 'day',
+        refImages: getSelectedSlotRefs(pid)
+      });
+    },
     runOnlineSearch: function (kw) {
       searchInput.value = String(kw || '');
       openPopover('search');
@@ -5377,6 +5725,10 @@ function bootApp() {
         onlineSearchCount: Array.isArray(state.onlineSearchResults) ? state.onlineSearchResults.length : 0,
         liveAllAssetsCount: state.liveAllAssetsCount,
         liveAllNpcsCount: state.liveAllNpcsCount,
+        forceSatellite: state.forceSatellite,
+        renderStyle: (IMG_GEN && IMG_GEN.getConfig().renderStyle) || 'faithful_25d',
+        slotRefCount: state.panoPlace && Array.isArray(state.slotRefs[state.panoPlace.id]) ? state.slotRefs[state.panoPlace.id].length : 0,
+        slotSelectedRefCount: state.panoPlace ? getSelectedSlotRefs(state.panoPlace.id).length : 0,
         useAmapRoads: state.useAmapRoads,
         satProvider: state.satProvider,
         isMobileUi: isMobileUi,

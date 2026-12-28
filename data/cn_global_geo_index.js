@@ -242,11 +242,20 @@
   // 常见室内/车载/非地理场景关键词（用于识别模糊室内位置与清洗地理编码查询词）
   var INDOOR_NOISE_RE = /(主卧|次卧|卧室|客厅|浴室|卫生间|书房|阳台|厨房|衣帽间|地下室|电梯|走廊|楼梯|车库|地下车库|后座|副驾|驾驶座|车内|迈巴赫|劳斯莱斯|宾利|法拉利|保时捷|库里南|商务车|房车|游艇甲板|游艇内舱|私人飞机|机舱|头等舱|总统套房|行政套房|豪华套房|套房|客房|房间|包厢|包间|雅间|VIP包厢|贵宾室|休息室|会议室|办公室|总裁办公室|董事长办公室|大厅|大堂|前台|泳池边|更衣室|试衣间|化妆间|诊疗室|病房|咖啡馆|咖啡厅|茶室|酒吧卡座|卡座|餐厅|私房菜|会所|别墅内|庄园内|顶层复式|复式|公寓内|出租屋|家中|家里|床上|沙发上)/g;
 
+  // 常见占位无效位置词（绝不触发联网地理编码，防止像“未知区域”误飞汕头澄海小路）
+  var PLACEHOLDER_LOC_RE = /^(?:未知|未明确|暂未|待定|暂无|无|不详|秘密|神秘|某处|随机|探测中|加载中|未填写|未设定|默认|N\/A|unknown|none|--+|—+)(?:区域|地点|位置|地方|空间|场景|地址|城区|街道)?$/i;
+
+  function isPlaceholderLocation(s) {
+    var t = normalizeText(s);
+    if (!t) return true;
+    return PLACEHOLDER_LOC_RE.test(t);
+  }
+
   var DEFAULT_PROVISIONAL = {
     lon: 121.4882,
     lat: 31.2378,
-    zoom: 12.8,
-    radiusKm: 1.6,
+    zoom: 16.5,
+    radiusKm: 0.18,
     granularity: 'provisional',
     source: 'provisional_default',
     cityId: 'shanghai',
@@ -270,17 +279,17 @@
   }
 
   function zoomForGranularity(g) {
-    if (g === 'place' || g === 'biz') return 13.6;
-    if (g === 'district' || g === 'provisional') return 12.8;
-    if (g === 'city') return 11.8;
-    return 13.0;
+    if (g === 'place' || g === 'biz' || g === 'landmark') return 16.6;
+    if (g === 'district' || g === 'provisional' || g === 'anchored') return 16.5;
+    if (g === 'city') return 15.6;
+    return 16.5;
   }
 
   function radiusForGranularity(g) {
-    if (g === 'place' || g === 'biz') return 0.55;
-    if (g === 'district' || g === 'provisional') return 1.6;
-    if (g === 'city') return 3.2;
-    return 1.2;
+    if (g === 'place' || g === 'biz' || g === 'landmark') return 0.14;
+    if (g === 'district' || g === 'provisional' || g === 'anchored') return 0.18;
+    if (g === 'city') return 0.32;
+    return 0.18;
   }
 
   function normalizeText(s) {
@@ -298,7 +307,7 @@
   // 提取室内/车载后缀与脱敏纯地理查询词
   function extractCleanGeoQuery(rawText, hintCityName) {
     var raw = normalizeText(rawText);
-    if (!raw || /^(未知|暂无|无|--|—|探测中|待定|N\/A)$/i.test(raw)) {
+    if (isPlaceholderLocation(raw)) {
       return { cleanGeo: '', indoorScene: '', isPureIndoor: false };
     }
     var cleaned = stripDecor(raw);
@@ -362,7 +371,7 @@
 
   function matchDirectOffline(rawText, places, citiesObj) {
     var txt = normalizeText(rawText);
-    if (!txt || /^(未知|暂无|无|--|—|探测中|待定|N\/A)$/i.test(txt)) return null;
+    if (isPlaceholderLocation(txt)) return null;
     var low = txt.toLowerCase();
     var cityHit = findCityInMap(txt, citiesObj);
 
@@ -535,13 +544,14 @@
     var chatAnchor = ctx.chatAnchor && isFinite(ctx.chatAnchor.lon) && isFinite(ctx.chatAnchor.lat) ? ctx.chatAnchor : null;
 
     var raw = normalizeText(rawText);
-    var direct = matchDirectOffline(raw, places, citiesObj);
+    var isBlankOrPlaceholder = isPlaceholderLocation(raw);
+    var direct = isBlankOrPlaceholder ? null : matchDirectOffline(raw, places, citiesObj);
     if (direct) return direct;
 
     var geoInfo = extractCleanGeoQuery(raw, chatAnchor ? chatAnchor.cityName : '');
 
     // 4) 名下资产反查（例如“云顶一号主卧”匹配名下房产“云顶一号公馆”的地址）
-    if (raw && !/^(未知|暂无|无|--|—|探测中|待定)$/i.test(raw)) {
+    if (!isBlankOrPlaceholder) {
       var assetNames = Object.keys(ownAssets);
       for (var i = 0; i < assetNames.length; i++) {
         var aName = assetNames[i];
@@ -558,7 +568,8 @@
           var anchorPrefix = aRes.districtName || aRes.cityName;
           return Object.assign({}, aRes, {
             granularity: aRes.granularity === 'city' ? 'district' : aRes.granularity,
-            zoom: Math.max(aRes.zoom, 13.0),
+            zoom: Math.max(aRes.zoom, 16.5),
+            radiusKm: radiusForGranularity('district'),
             source: 'asset_link',
             rawText: raw,
             indoorScene: shortScene,
@@ -570,23 +581,23 @@
       }
     }
 
-    // 5) 如果原文包含像真实地名的陌生词（非纯室内词、且含省/市/区/路/街/镇/村/广场/大厦/酒店/大学/站/机场等地理后缀），允许联网搜坐标同时先回退到历史锚点
-    var hasGeoSuffix = !geoInfo.isPureIndoor && /(省|市|区|县|镇|乡|街|路|大道|广场|公园|中心|大厦|大楼|酒店|机场|高铁站|火车站|地铁站|大学|学院|博物馆|美术馆|景区|湾|岛|山|湖|桥|港|城|园|坊|巷|屯|村|Plaza|Street|Road|Ave|Station|Hotel|Park|Tower|District|Bay|Beach)/i.test(geoInfo.cleanGeo);
+    // 5) 如果原文包含像真实地名的陌生词（非占位词、非纯室内词、且含地理后缀），允许联网搜坐标同时先回退到历史锚点
+    var hasGeoSuffix = !isBlankOrPlaceholder && !geoInfo.isPureIndoor && /(省|市|区|县|镇|乡|街|路|大道|广场|公园|中心|大厦|大楼|酒店|机场|高铁站|火车站|地铁站|大学|学院|博物馆|美术馆|景区|湾|岛|山|湖|桥|港|城|园|坊|巷|屯|村|Plaza|Street|Road|Ave|Station|Hotel|Park|Tower|District|Bay|Beach)/i.test(geoInfo.cleanGeo);
 
     // 6) 本聊天历史楼层回溯（最近 8 条非空 user.位置）
     for (var r = 0; r < recentLocations.length; r++) {
       var histTxt = normalizeText(recentLocations[r]);
-      if (!histTxt || histTxt === raw) continue;
+      if (!histTxt || histTxt === raw || isPlaceholderLocation(histTxt)) continue;
       var hRes = matchDirectOffline(histTxt, places, citiesObj);
       if (hRes) {
-        var sceneLabel = raw && !/^(未知|暂无|无|--|—|探测中)$/i.test(raw)
+        var sceneLabel = !isBlankOrPlaceholder
           ? (raw.length <= 16 ? raw : (geoInfo.indoorScene || raw.slice(0, 14)))
           : '';
         var baseShort = (hRes.districtName || hRes.cityName || '').replace(/区$/, '');
         return Object.assign({}, hRes, {
           granularity: 'anchored',
-          zoom: Math.max(12.8, Math.min(13.6, hRes.zoom)),
-          radiusKm: hRes.radiusKm || 1.2,
+          zoom: Math.max(15.6, Math.min(16.6, hRes.zoom || 16.5)),
+          radiusKm: hRes.radiusKm || 0.18,
           source: 'history_backtrack',
           rawText: raw || hRes.rawText,
           indoorScene: sceneLabel,
@@ -599,15 +610,15 @@
 
     // 7) 聊天持久化锚点继承
     if (chatAnchor) {
-      var aScene = raw && !/^(未知|暂无|无|--|—|探测中)$/i.test(raw)
+      var aScene = !isBlankOrPlaceholder
         ? (raw.length <= 16 ? raw : (geoInfo.indoorScene || raw.slice(0, 14)))
         : '';
       var aBase = (chatAnchor.districtName || chatAnchor.cityName || '').replace(/区$/, '');
       return {
         lon: chatAnchor.lon,
         lat: chatAnchor.lat,
-        zoom: chatAnchor.zoom || 12.8,
-        radiusKm: chatAnchor.radiusKm || 1.4,
+        zoom: Math.max(15.6, Math.min(16.6, chatAnchor.zoom || 16.5)),
+        radiusKm: Math.min(0.35, chatAnchor.radiusKm || 0.18),
         granularity: 'anchored',
         source: 'chat_anchor',
         cityId: chatAnchor.cityId || null,
@@ -626,7 +637,7 @@
     var fallback = Object.assign({}, DEFAULT_PROVISIONAL, {
       rawText: raw,
       indoorScene: geoInfo.indoorScene,
-      displayLabel: raw && !/^(未知|暂无|无|--|—|探测中)$/i.test(raw)
+      displayLabel: !isBlankOrPlaceholder
         ? (raw.slice(0, 14) + '（暂定上海）')
         : '上海·黄浦区（暂定）',
       needsGeocode: hasGeoSuffix,
@@ -873,10 +884,11 @@
   }
 
   var api = {
-    VERSION: '1.0.6',
+    VERSION: '1.0.7',
     DISTRICTS: DISTRICTS,
     EXTRA_CITIES: EXTRA_CITIES,
     DEFAULT_PROVISIONAL: DEFAULT_PROVISIONAL,
+    isPlaceholderLocation: isPlaceholderLocation,
     haversineKm: haversineKm,
     zoomForGranularity: zoomForGranularity,
     radiusForGranularity: radiusForGranularity,

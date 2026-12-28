@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.6 独立全屏云端脚本（实时玩家区级定位 + 全球联网搜地与线路图 + Unslop 界面精修）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.6）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.7 独立全屏云端脚本（Z16.5 街区卫星默认视野 + 三层实景视觉锚定生图 + 实时玩家定位与全球路线）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.7）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.6/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.6/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.7/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.7/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.6';
+  var VERSION = 'v1.0.7';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
@@ -185,7 +185,7 @@
         if (!out.stat) out.stat = sd;
         var loc = sd.user && (sd.user.位置 || sd.user.location);
         var locStr = loc ? String(loc).trim() : '';
-        if (locStr && !/^(未知|暂无|无|--|—|探测中)$/.test(locStr)) {
+        if (locStr && !/^(?:未知|未明确|暂未|待定|暂无|无|不详|秘密|神秘|某处|随机|探测中|加载中|未填写|未设定|默认|N\/A|unknown|none|--+|—+)(?:区域|地点|位置|地方|空间|场景|地址)?$/i.test(locStr)) {
           if (!out.locText) out.locText = locStr;
           if (!seen[locStr] && out.recentLocations.length < 8) {
             seen[locStr] = 1;
@@ -590,7 +590,7 @@
     loading.innerHTML =
       '<div style="font-size:20px;font-weight:700;letter-spacing:1px;color:#ecc77a;">' + MODULE_NAME + ' ' + VERSION + '</div>' +
       '<div id="shn-em-load-msg" style="font-size:13px;color:#b6c2d4;">正在双镜像加载 3D 地球仪与全球 39 组 2.5D 实景引擎...</div>' +
-      '<button type="button" id="shn-em-load-close" style="margin-top:8px;padding:7px 18px;border-radius:999px;border:1px solid rgba(230,194,120,0.55);background:rgba(230,194,120,0.16);color:#f2cf84;font-size:12.5px;font-weight:700;cursor:pointer;">✕ 取消返回酒馆</button>';
+      '<button type="button" id="shn-em-load-close" style="margin-top:8px;padding:7px 18px;border-radius:999px;border:1px solid rgba(230,194,120,0.55);background:rgba(230,194,120,0.16);color:#f2cf84;font-size:12.5px;font-weight:700;cursor:pointer;">取消返回酒馆</button>';
 
     var frame = hostDoc.createElement('iframe');
     frame.setAttribute('allow', 'fullscreen');
@@ -1107,6 +1107,43 @@
     throw lastErr || new Error('酒馆后端代理调用失败');
   }
 
+  var PUBLIC_IMAGE_HOST_ALLOWLIST = [
+    'upload.wikimedia.org',
+    'commons.wikimedia.org',
+    'restapi.amap.com',
+    'aos-comment.amap.com',
+    'store.is.autonavi.com',
+    'api.map.baidu.com'
+  ];
+
+  async function runFetchPublicImageHost(payload) {
+    var rawUrl = String((payload && payload.url) || '').trim();
+    var parsed;
+    try { parsed = new URL(rawUrl); } catch (_eU) { throw new Error('无效图片 URL'); }
+    if (parsed.protocol !== 'https:') throw new Error('仅允许 HTTPS 公开实景图片');
+    var hostOk = PUBLIC_IMAGE_HOST_ALLOWLIST.some(function (h) {
+      return parsed.hostname === h || parsed.hostname.endsWith('.' + h);
+    });
+    if (!hostOk) throw new Error('域名不在公开实景图白名单内：' + parsed.hostname);
+    var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ac ? setTimeout(function () { try { ac.abort(); } catch (_e) {} }, 6500) : 0;
+    try {
+      var resp = await hostWin.fetch(rawUrl, { method: 'GET', signal: ac ? ac.signal : undefined });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      var blob = await resp.blob();
+      if (!blob || blob.size > 4 * 1024 * 1024) throw new Error('图片体积超限');
+      var dataUrl = await new Promise(function (resolve, reject) {
+        var fr = new FileReader();
+        fr.onloadend = function () { resolve(String(fr.result || '')); };
+        fr.onerror = function () { reject(new Error('图片转码失败')); };
+        fr.readAsDataURL(blob);
+      });
+      return { dataUrl: dataUrl };
+    } finally {
+      if (tm) clearTimeout(tm);
+    }
+  }
+
   function handleImgGenRpc(ev, data) {
     var srcWin = ev.source || (rt.iframeEl && rt.iframeEl.contentWindow);
     var reply = function (ok, resultOrErr) {
@@ -1131,6 +1168,8 @@
       runFetchModelsStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
     } else if (data.action === 'text_llm_st_proxy') {
       runTextLlmStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
+    } else if (data.action === 'fetch_public_image') {
+      runFetchPublicImageHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
     } else {
       reply(false, '未知生图 RPC 动作：' + data.action);
     }

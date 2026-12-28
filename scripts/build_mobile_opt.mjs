@@ -14,6 +14,7 @@ const DATA_FILES = [
   'data/modern_4level_data.js',
   'data/global_25d_scenes.js',
   'data/cn_global_geo_index.js',
+  'data/real_photo_grounder.js',
   'data/obsidian_vector_styles.js'
 ];
 

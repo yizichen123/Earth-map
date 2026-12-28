@@ -10,6 +10,7 @@
 
   var DEFAULT_CONFIG = {
     provider: 'banana', // 'banana' | 'zhihuiji'
+    renderStyle: 'faithful_25d', // 'faithful_25d' | 'photoreal_street'
     banana: {
       protocol: 'openai_chat', // 'openai_chat' | 'gemini_native' | 'openai_images'
       baseUrl: '',
@@ -25,10 +26,10 @@
       width: 1344,
       height: 768,
       timeoutSec: 120,
-      extraTags: 'masterpiece, ultra-detailed, 2.5D architectural isometric diorama, clean composition, no text, no watermark'
+      extraTags: 'photorealistic architectural photography, ultra-detailed, natural lighting, realistic urban textures, clean composition, no text, no watermark'
     },
     textModel: {
-      enabled: true, // 默认启用新出图规则：先由文本模型按地点和名称联网搜索并编词，再交给生图模型
+      enabled: true, // 默认启用：先由文本模型看实景参考图+联网考据并编词，再交给生图模型
       protocol: 'openai_chat', // 'openai_chat' | 'gemini_native'
       baseUrl: '',
       apiKey: '',
@@ -38,6 +39,10 @@
       useStProxy: false,
       timeoutSec: 90,
       customSystemPrompt: ''
+    },
+    photoSources: {
+      amapKey: '',
+      baiduAk: ''
     }
   };
 
@@ -67,6 +72,7 @@
     var base = deepClone(DEFAULT_CONFIG);
     if (!raw || typeof raw !== 'object') return base;
     if (raw.provider === 'banana' || raw.provider === 'zhihuiji') base.provider = raw.provider;
+    if (raw.renderStyle === 'faithful_25d' || raw.renderStyle === 'photoreal_street') base.renderStyle = raw.renderStyle;
     if (raw.banana && typeof raw.banana === 'object') {
       var b = raw.banana;
       if (['openai_chat', 'gemini_native', 'openai_images'].indexOf(b.protocol) >= 0) base.banana.protocol = b.protocol;
@@ -101,6 +107,10 @@
       var tt = Number(t.timeoutSec);
       if (Number.isFinite(tt) && tt >= 15 && tt <= 300) base.textModel.timeoutSec = Math.round(tt);
       if (typeof t.customSystemPrompt === 'string') base.textModel.customSystemPrompt = t.customSystemPrompt.trim();
+    }
+    if (raw.photoSources && typeof raw.photoSources === 'object') {
+      if (typeof raw.photoSources.amapKey === 'string') base.photoSources.amapKey = raw.photoSources.amapKey.trim();
+      if (typeof raw.photoSources.baiduAk === 'string') base.photoSources.baiduAk = raw.photoSources.baiduAk.trim();
     }
     return base;
   }
@@ -137,9 +147,11 @@
     var cur = getConfig();
     var next = mergeConfig({
       provider: (partial && partial.provider) || cur.provider,
+      renderStyle: (partial && partial.renderStyle) || cur.renderStyle,
       banana: Object.assign({}, cur.banana, (partial && partial.banana) || {}),
       zhihuiji: Object.assign({}, cur.zhihuiji, (partial && partial.zhihuiji) || {}),
-      textModel: Object.assign({}, cur.textModel, (partial && partial.textModel) || {})
+      textModel: Object.assign({}, cur.textModel, (partial && partial.textModel) || {}),
+      photoSources: Object.assign({}, cur.photoSources, (partial && partial.photoSources) || {})
     });
     writeStorage(CFG_KEY, next);
     return next;
@@ -833,29 +845,89 @@
     };
   }
 
-  // ==================== 文本模型联网搜索并编写 2.5D 提示词 ====================
-  function buildTextModelMessages(opts, webFactsText, customSystemPrompt) {
+  // ==================== 实景多图参考规范化与角色分工指令 ====================
+  function normalizeRefImages(opts) {
+    var rawList = [];
+    if (opts && Array.isArray(opts.refImages)) {
+      rawList = opts.refImages;
+    } else if (opts && opts.refImage) {
+      rawList = [{ dataUrl: opts.refImage, role: opts.mode === 'night' ? 'night_lock' : 'appearance', label: '参考图', source: 'reference' }];
+    }
+    var out = [];
+    for (var i = 0; i < rawList.length && out.length < 3; i++) {
+      var item = rawList[i];
+      if (!item) continue;
+      if (typeof item === 'string') {
+        if (/^data:image\//i.test(item)) out.push({ dataUrl: item, role: 'appearance', label: '参考图', source: 'reference' });
+        continue;
+      }
+      if (item.selected === false) continue;
+      var dUrl = String(item.dataUrl || '').trim();
+      if (!/^data:image\//i.test(dUrl)) continue;
+      out.push({
+        id: item.id || ('ref_' + i),
+        kind: item.kind || 'real_photo',
+        role: item.role || (item.kind === 'satellite' ? 'layout' : 'appearance'),
+        label: String(item.label || '实景参考图'),
+        source: String(item.source || 'reference'),
+        dataUrl: dUrl
+      });
+    }
+    return out;
+  }
+
+  function buildImageRoleGuide(refImages, mode, renderStyle) {
+    if (!refImages || !refImages.length) return '';
+    if (mode === 'night') {
+      return 'Exact same camera angle, exact same building layout and pixel-locked geometry as Reference Image 1. Transform ONLY lighting and time-of-day into a realistic night scene.';
+    }
+    var lines = ['STRICT REAL-WORLD VISUAL GROUNDING INSTRUCTIONS (follow attached reference images faithfully):'];
+    for (var i = 0; i < refImages.length; i++) {
+      var r = refImages[i];
+      var idx = i + 1;
+      if (r.role === 'layout' || r.kind === 'satellite') {
+        lines.push('Reference Image ' + idx + ' (Top-down Satellite Orthophoto): Use ONLY to lock the authentic spatial layout — exact road intersections, building footprints, roof shapes/colors, courtyard/park greenery, water bodies, and neighboring street density centered at this coordinate. Do NOT output a flat top-down map; project this exact layout into the target camera angle.');
+      } else {
+        lines.push('Reference Image ' + idx + ' (Real-World Photograph — ' + r.label + '): Use to strictly match the authentic architectural facade, materials, real colors, roof silhouette, window rhythm, trees, and local street atmosphere. Do NOT invent unrelated fantasy or futuristic skyscrapers.');
+      }
+    }
+    if (renderStyle === 'photoreal_street') {
+      lines.push('Target camera & look: Authentic photorealistic real-world architectural / street-level or low-altitude drone photograph taken with a 35mm full-frame camera, natural realistic daylight, true-to-life local neighborhood materials and scale, indistinguishable from an actual photo of this place, zero watermark, zero UI labels.');
+    } else {
+      lines.push('Target camera & look: Faithful 45-degree elevated 2.5D architectural aerial photograph (NOT a toy diorama, NOT glossy miniature plastic). Preserve the real-world building proportions, facade colors, surrounding roads, and authentic urban/town character shown in the references, crisp daylight, zero text overlays, zero watermark, 16:9 wide angle.');
+    }
+    return lines.join('\n');
+  }
+
+  // ==================== 文本模型看图 + 联网搜索编写高保真实景提示词 ====================
+  function buildTextModelMessages(opts, webFactsText, customSystemPrompt, refImages) {
     var place = opts.place || {};
     var cityName = (opts.cityObj && opts.cityObj.name) || '';
     var coName = (opts.countryObj && opts.countryObj.name) || '';
     var mode = opts.mode === 'night' ? 'night' : 'day';
+    var renderStyle = opts.renderStyle === 'photoreal_street' ? 'photoreal_street' : 'faithful_25d';
     var locFull = [coName, cityName, place.zone, place.name].filter(Boolean).join(' / ');
     var lat = Number(place.lat), lon = Number(place.lon);
     var coordStr = (Number.isFinite(lat) && Number.isFinite(lon)) ? (lat.toFixed(5) + ', ' + lon.toFixed(5)) : '未提供';
+    var refs = Array.isArray(refImages) ? refImages : [];
+
+    var styleRule = renderStyle === 'photoreal_street'
+      ? '3. Style requirements: authentic photorealistic real-world photograph (35mm documentary architectural / street-level or low-altitude drone photo), true-to-life neighborhood scale, authentic weathered/real building materials, natural daylight atmosphere, 16:9 wide angle, zero watermarks, zero UI overlays, no garbled signage.'
+      : '3. Style requirements: faithful photorealistic 2.5D elevated 45-degree aerial architectural photography (NOT a plastic toy miniature, NOT invented luxury fantasy). Accurately reconstruct the real building geometry, facade materials, roof shapes, surrounding streets, greenery, and local character, 16:9 wide angle, zero text overlays, zero watermarks.';
 
     var sysLines = [
-      'You are an architectural researcher and senior 2.5D isometric diorama prompt engineer.',
-      'Your job: research the real-world building / landmark / venue by its name and location (use your web search tool whenever available, AND leverage any retrieved real-world facts supplied below), then craft ONE vivid, accurate English image-generation prompt for a 2.5D architectural isometric aerial diorama.',
+      'You are an architectural researcher, visual analyst, and real-world scene prompt engineer.',
+      'Your job: inspect any attached real-world reference images (satellite orthophoto for exact street/building layout; ground/aerial photos for true architectural facade and atmosphere), combine them with web search and retrieved real-world facts, and craft ONE ultra-faithful English image-generation prompt so the output closely matches actual photographs of this exact location.',
       'Strict rules:',
-      '1. Capture real recognizable architectural features of this exact place: silhouette, building massing, facade materials/colors, roof shape, entrance plaza, surrounding streets, trees, waterfront or neighboring skyline.',
-      '2. If the venue is a real shopping mall, exhibition center, hotel, tower, park, or commercial street, describe its authentic architectural style and environment accurately without inventing unrelated fantasy elements.',
-      '3. Style requirements: ultra-detailed 2.5D architectural isometric aerial diorama, tilt-shift luxury miniature city aesthetic, crisp architectural edges, rich realistic urban details, 16:9 wide angle, zero text, zero signage letters, zero watermarks, zero UI labels.',
+      '1. Prioritize observable reality from the attached satellite image and real photos: exact building massing, roof color/shape, facade materials, road intersections, parking/plazas, trees, rivers, and surrounding ordinary residential/commercial context.',
+      '2. Stay completely faithful to real-world scale and socioeconomic character (if it is an ordinary Chinese town street, park, school, or mid-rise neighborhood, depict it authentically instead of turning it into luxury skyscrapers).',
+      styleRule,
       mode === 'night'
-        ? '4. NIGHT MODE: Begin with "Exact same camera angle, exact same building layout and pixel-locked geometry as the reference image," and describe realistic night illumination specific to this venue (warm golden facade uplighting, glowing glass curtain walls/windows, streetlamps, subtle reflections, deep obsidian night sky).'
-        : '4. DAY MODE: Clear crisp daylight sunlight, realistic natural shadows, clean sky atmosphere, sharp daytime material textures.',
+        ? '4. NIGHT MODE: Begin with "Exact same camera angle, exact same building layout and pixel-locked geometry as the reference image," and describe realistic night illumination specific to this venue (natural warm streetlamps, illuminated windows, realistic facade lighting, deep night sky).'
+        : '4. DAY MODE: Natural clear daylight sunlight, realistic ambient shadows, true-to-life material textures and colors.',
       '5. Output EXACTLY two labeled lines and nothing else (no markdown fences, no commentary):',
-      'RESEARCH_ZH: <用1-2句简明中文总结查到的该地点建筑外观与周边实景特征>',
-      'PROMPT_EN: <单段高质量英文生图提示词，80-160词，禁止出现任何文字/水印要求外的中文或标签>'
+      'RESEARCH_ZH: <用1-2句简明中文总结从实景图与联网资料确认的该地点真实建筑外观与周边格局>',
+      'PROMPT_EN: <单段高质量英文生图提示词，90-180词，禁止出现中文或多余标签>'
     ];
     if (customSystemPrompt) {
       sysLines.push('Additional user rules:\n' + customSystemPrompt);
@@ -864,22 +936,36 @@
     var userLines = [
       '目标地点名称：' + String(place.name || '未知地点'),
       '所属位置：' + (locFull || '未提供'),
-      '地理坐标（纬度, 经度）：' + coordStr
+      '地理坐标（纬度, 经度）：' + coordStr,
+      '期望出图风格：' + (renderStyle === 'photoreal_street' ? '高拟真写实实拍照片（街景/低空实拍）' : '忠实实景 2.5D 高空写实航拍（去玩具化）')
     ];
     if (place.summary) userLines.push('地图已有简介：' + String(place.summary));
+    if (refs.length) {
+      userLines.push('已附带 ' + refs.length + ' 张真实视觉参考图，请仔细观察图中真实格局与建筑外观：\n' + refs.map(function (r, idx) {
+        return '- 图' + (idx + 1) + '：' + r.label + '（来源：' + r.source + '，职责：' + (r.role === 'layout' ? '锁定真实道路/建筑/绿地空间布局' : '锁定真实建筑外立面/材质/色彩与街景氛围') + '）';
+      }).join('\n'));
+    }
     if (mode === 'night' && opts.dayPrompt) {
       userLines.push('已生成的日图提示词参考（夜景必须严格保持相同机位与建筑布局）：\n' + String(opts.dayPrompt));
     }
     if (webFactsText) {
       userLines.push('已提前检索到的公开地理/百科参考资料：\n' + webFactsText);
-    } else {
+    } else if (!refs.length) {
       userLines.push('公开百科检索未命中直接词条，请优先调用你的联网搜索能力查询该地点真实建筑外观与环境，再编写提示词。');
     }
     userLines.push('请现在按规定格式输出 RESEARCH_ZH 与 PROMPT_EN。');
 
+    var usrText = userLines.join('\n\n');
+    var userContent = usrText;
+    if (refs.length) {
+      userContent = [{ type: 'text', text: usrText }].concat(refs.map(function (r) {
+        return { type: 'image_url', image_url: { url: r.dataUrl } };
+      }));
+    }
+
     return [
       { role: 'system', content: sysLines.join('\n') },
-      { role: 'user', content: userLines.join('\n\n') }
+      { role: 'user', content: userContent }
     ];
   }
 
@@ -920,6 +1006,32 @@
     return { researchNote: researchNote, prompt: prompt };
   }
 
+  function stripImagesFromMessages(messages) {
+    return (Array.isArray(messages) ? messages : []).map(function (m) {
+      if (!m || !Array.isArray(m.content)) return m;
+      var txt = m.content.filter(function (p) { return p && p.type === 'text' && p.text; }).map(function (p) { return p.text; }).join('\n');
+      return { role: m.role, content: txt };
+    });
+  }
+
+  function buildGeminiPartsFromMessage(msg) {
+    var content = msg ? msg.content : '';
+    if (typeof content === 'string') return [{ text: content }];
+    if (!Array.isArray(content)) return [{ text: String(content || '') }];
+    var parts = [];
+    for (var i = 0; i < content.length; i++) {
+      var item = content[i];
+      if (!item) continue;
+      if (item.type === 'text' && item.text) {
+        parts.push({ text: String(item.text) });
+      } else if (item.type === 'image_url' && item.image_url && item.image_url.url) {
+        var parsed = parseDataUrlParts(item.image_url.url);
+        if (parsed) parts.push({ inline_data: { mime_type: parsed.mimeType, data: parsed.data } });
+      }
+    }
+    return parts.length ? parts : [{ text: '' }];
+  }
+
   async function callTextModelDirect(t, messages, tryNativeSearch, timeoutMs) {
     var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ac ? setTimeout(function () { ac.abort(); }, timeoutMs) : 0;
@@ -928,9 +1040,9 @@
         var gEndpoint = buildGeminiEndpoint(t.baseUrl, t.model);
         var gUrl = gEndpoint + (gEndpoint.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(t.apiKey);
         var sysText = messages[0] && messages[0].role === 'system' ? messages[0].content : '';
-        var usrText = messages[messages.length - 1] ? messages[messages.length - 1].content : '';
+        var usrParts = buildGeminiPartsFromMessage(messages[messages.length - 1]);
         var gBody = {
-          contents: [{ role: 'user', parts: [{ text: usrText }] }],
+          contents: [{ role: 'user', parts: usrParts }],
           generationConfig: { temperature: 0.4, maxOutputTokens: 1024 }
         };
         if (sysText) gBody.systemInstruction = { parts: [{ text: sysText }] };
@@ -1020,14 +1132,15 @@
     var t = cfg.textModel || DEFAULT_CONFIG.textModel;
     var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
 
-    if (!t.baseUrl) throw new Error('请先在「⚙ 生图与编词配置 → 🧠 文本模型」填写文本模型 Base URL');
-    if (!t.apiKey) throw new Error('请先在「⚙ 生图与编词配置 → 🧠 文本模型」填写文本模型 API Key');
-    if (!t.model) throw new Error('请先在「⚙ 生图与编词配置 → 🧠 文本模型」选择或拉取文本模型');
+    if (!t.baseUrl) throw new Error('请先在「生图与编词配置 → 文本模型」填写文本模型 Base URL');
+    if (!t.apiKey) throw new Error('请先在「生图与编词配置 → 文本模型」填写文本模型 API Key');
+    if (!t.model) throw new Error('请先在「生图与编词配置 → 文本模型」选择或拉取文本模型');
 
     var mode = t.webSearchMode || 'auto';
     var wantPublicSearch = (mode === 'auto' || mode === 'public_only');
     var wantNativeSearch = (mode === 'auto' || mode === 'model_native');
     var timeoutMs = (t.timeoutSec || 90) * 1000;
+    var refImages = normalizeRefImages(opts);
 
     var webData = { factsText: '', sources: [] };
     if (wantPublicSearch) {
@@ -1038,21 +1151,40 @@
     if (onProgress) {
       onProgress(
         '1/2 文本模型（' + t.model + '）正在' +
+        (refImages.length ? ('结合 ' + refImages.length + ' 张实景参考图') : '') +
         (wantNativeSearch ? '联网考据并' : (webData.factsText ? '结合已检索资料' : '')) +
-        '为「' + placeName + '」编写 2.5D 提示词…'
+        '为「' + placeName + '」编写高保真提示词…'
       );
     }
 
-    var messages = buildTextModelMessages(opts, webData.factsText, t.customSystemPrompt);
+    var messages = buildTextModelMessages(opts, webData.factsText, t.customSystemPrompt, refImages);
     var runner = t.useStProxy ? callTextModelViaStProxy : callTextModelDirect;
 
     var llmRes = null;
     var usedNativeSearch = false;
     var nativeSearchFallback = false;
+    var usedVision = refImages.length > 0;
+    var visionFallback = false;
+
+    async function runWithVisionFallback(msgs, nativeSearch) {
+      try {
+        return await runner(t, msgs, nativeSearch, timeoutMs);
+      } catch (err) {
+        if (!usedVision) throw err;
+        var st = err && err.httpStatus;
+        var em = String((err && err.message) || err);
+        var isVisionUnsupported = st === 400 || st === 422 || /image_url|vision|multimodal|content.*string|unsupported.*image/i.test(em);
+        if (!isVisionUnsupported) throw err;
+        usedVision = false;
+        visionFallback = true;
+        if (onProgress) onProgress('1/2 当前文本模型不支持看图，已自动切纯文本考据重试（实景参考图仍会直接传给生图模型）…');
+        return await runner(t, stripImagesFromMessages(msgs), nativeSearch, timeoutMs);
+      }
+    }
 
     if (wantNativeSearch) {
       try {
-        llmRes = await runner(t, messages, true, timeoutMs);
+        llmRes = await runWithVisionFallback(messages, true);
         usedNativeSearch = true;
       } catch (err) {
         var st = err && err.httpStatus;
@@ -1063,10 +1195,10 @@
         if (onProgress) {
           onProgress('1/2 当前文本模型接口不支持原生联网参数，已自动改用标准模式' + (webData.factsText ? '（保留公开检索资料）' : '') + '重试…');
         }
-        llmRes = await runner(t, messages, false, timeoutMs);
+        llmRes = await runWithVisionFallback(usedVision ? messages : stripImagesFromMessages(messages), false);
       }
     } else {
-      llmRes = await runner(t, messages, false, timeoutMs);
+      llmRes = await runWithVisionFallback(messages, false);
     }
 
     var parsed = parsePromptResearchOutput(llmRes && llmRes.text);
@@ -1086,52 +1218,110 @@
       searchQueries: (llmRes && Array.isArray(llmRes.searchQueries)) ? llmRes.searchQueries : [],
       usedNativeSearch: usedNativeSearch,
       nativeSearchFallback: nativeSearchFallback,
+      usedVision: usedVision,
+      visionFallback: visionFallback,
+      refCount: refImages.length,
       usedPublicSearch: Boolean(webData.factsText),
       model: t.model
     };
   }
 
-  // ==================== Banana 独立接口执行器（3 协议 + 可选酒馆代理） ====================
+  // 纯载荷构造器（供 Banana 实际发请求与离线单测共同验证多图参考结构）
+  function buildBananaRequestBody(opts, cfg) {
+    cfg = cfg ? mergeConfig(cfg) : getConfig();
+    var b = cfg.banana;
+    var model = b.model || 'gemini-3-pro-image-preview';
+    var basePrompt = String((opts && opts.prompt) || '').trim();
+    var mode = (opts && opts.mode === 'night') ? 'night' : 'day';
+    var renderStyle = (opts && opts.renderStyle) || cfg.renderStyle || 'faithful_25d';
+    var refImages = normalizeRefImages(opts);
+    var guide = (mode !== 'night' && refImages.length) ? buildImageRoleGuide(refImages, mode, renderStyle) : '';
+    var fullPrompt = guide ? (guide + '\n\nSCENE PROMPT:\n' + basePrompt) : basePrompt;
+    var sizeInfo = computePixelSize(b.aspectRatio, b.imageSize);
+
+    if (b.protocol === 'gemini_native') {
+      var parts = [{ text: fullPrompt }];
+      for (var i = 0; i < refImages.length; i++) {
+        var rp = parseDataUrlParts(refImages[i].dataUrl);
+        if (rp) parts.push({ inline_data: { mime_type: rp.mimeType, data: rp.data } });
+      }
+      return {
+        protocol: 'gemini_native',
+        refCount: refImages.length,
+        sizeInfo: sizeInfo,
+        body: {
+          contents: [{ role: 'user', parts: parts }],
+          generationConfig: {
+            responseModalities: ['TEXT', 'IMAGE'],
+            imageConfig: { aspectRatio: b.aspectRatio, imageSize: b.imageSize }
+          }
+        }
+      };
+    }
+
+    if (b.protocol === 'openai_images') {
+      return {
+        protocol: 'openai_images',
+        refCount: 0,
+        ignoredRefCount: refImages.length,
+        sizeInfo: sizeInfo,
+        body: {
+          model: model,
+          prompt: basePrompt,
+          n: 1,
+          size: sizeInfo.str,
+          response_format: 'b64_json'
+        }
+      };
+    }
+
+    var userContent = [{ type: 'text', text: fullPrompt }];
+    for (var j = 0; j < refImages.length; j++) {
+      userContent.push({ type: 'image_url', image_url: { url: refImages[j].dataUrl } });
+    }
+    return {
+      protocol: 'openai_chat',
+      refCount: refImages.length,
+      sizeInfo: sizeInfo,
+      body: {
+        model: model,
+        messages: [{ role: 'user', content: userContent }],
+        size: sizeInfo.str,
+        stream: false
+      }
+    };
+  }
+
+  // ==================== Banana 独立接口执行器（3 协议 + 多图参考 + 可选酒馆代理） ====================
   async function generateViaBanana(opts, cfg, onProgress) {
     var b = cfg.banana;
-    if (!b.baseUrl) throw new Error('请先在「⚙ 生图与编词配置」填写 Banana API 地址（Base URL）');
-    if (!b.apiKey) throw new Error('请先在「⚙ 生图与编词配置」填写 Banana API Key');
+    if (!b.baseUrl) throw new Error('请先在「生图与编词配置」填写 Banana API 地址（Base URL）');
+    if (!b.apiKey) throw new Error('请先在「生图与编词配置」填写 Banana API Key');
     var base = b.baseUrl.replace(/\/+$/, '');
     var model = b.model || 'gemini-3-pro-image-preview';
     var prompt = String(opts.prompt || '').trim();
     if (!prompt) throw new Error('提示词不能为空');
-    var refImage = opts.refImage || '';
-    var sizeInfo = computePixelSize(b.aspectRatio, b.imageSize);
+    var reqSpec = buildBananaRequestBody(opts, cfg);
+    var sizeInfo = reqSpec.sizeInfo;
     var timeoutMs = (b.timeoutSec || 120) * 1000;
 
     if (typeof onProgress === 'function') {
-      onProgress('正在连接 Banana（' + model + ' · ' + b.imageSize + ' ' + b.aspectRatio + '）...');
+      var refTag = reqSpec.refCount > 0 ? (' · 附 ' + reqSpec.refCount + ' 张实景参考图') : '';
+      onProgress('正在连接 Banana（' + model + ' · ' + b.imageSize + ' ' + b.aspectRatio + refTag + '）...');
     }
 
     var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ac ? setTimeout(function () { ac.abort(); }, timeoutMs) : 0;
 
     try {
-      // 协议 1：Google Gemini 原生 :generateContent
+      // 协议 1：Google Gemini 原生 :generateContent（原生支持多图 inline_data）
       if (b.protocol === 'gemini_native') {
         var endpoint = buildGeminiEndpoint(base, model);
-        var parts = [{ text: prompt }];
-        if (refImage) {
-          var refParts = parseDataUrlParts(refImage);
-          if (refParts) parts.push({ inline_data: { mime_type: refParts.mimeType, data: refParts.data } });
-        }
-        var gBody = {
-          contents: [{ role: 'user', parts: parts }],
-          generationConfig: {
-            responseModalities: ['TEXT', 'IMAGE'],
-            imageConfig: { aspectRatio: b.aspectRatio, imageSize: b.imageSize }
-          }
-        };
         var gUrl = endpoint + (endpoint.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(b.apiKey);
         var gResp = await fetch(gUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': b.apiKey },
-          body: JSON.stringify(gBody),
+          body: JSON.stringify(reqSpec.body),
           signal: ac ? ac.signal : undefined
         });
         var gText = await gResp.text();
@@ -1145,17 +1335,10 @@
       // 协议 2：OpenAI Images 标准 /v1/images/generations
       if (b.protocol === 'openai_images') {
         var imgUrls = buildOpenAiCandidates(base, '/images/generations');
-        var imgBody = {
-          model: model,
-          prompt: prompt,
-          n: 1,
-          size: sizeInfo.str,
-          response_format: 'b64_json'
-        };
         var iResp = await fetch(imgUrls[0], {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + b.apiKey },
-          body: JSON.stringify(imgBody),
+          body: JSON.stringify(reqSpec.body),
           signal: ac ? ac.signal : undefined
         });
         var iText = await iResp.text();
@@ -1167,18 +1350,8 @@
         return await ensureDataUrl(iSrc);
       }
 
-      // 协议 3（默认）：OpenAI Chat 兼容 /chat/completions
-      var userContent = [{ type: 'text', text: prompt }];
-      if (refImage) {
-        userContent.push({ type: 'image_url', image_url: { url: refImage } });
-      }
-      var cBody = {
-        model: model,
-        messages: [{ role: 'user', content: userContent }],
-        size: sizeInfo.str,
-        stream: false
-      };
-
+      // 协议 3（默认）：OpenAI Chat 兼容 /chat/completions（原生支持多张 image_url）
+      var cBody = reqSpec.body;
       var cJson;
       if (b.useStProxy) {
         if (typeof onProgress === 'function') onProgress('正在通过酒馆后端代理调用 Banana（' + model + '）...');
@@ -1246,40 +1419,40 @@
 
   // ==================== 统一连通测试（Banana / 智绘姬 / 文本模型） ====================
   async function testEndpointConnection(ep, label, target) {
-    if (!ep.baseUrl) return { ok: false, msg: '⚠ 请先填写 ' + label + ' API 地址（Base URL）' };
-    if (!ep.apiKey) return { ok: false, msg: '⚠ 请先填写 ' + label + ' API Key' };
+    if (!ep.baseUrl) return { ok: false, msg: '请先填写 ' + label + ' API 地址（Base URL）' };
+    if (!ep.apiKey) return { ok: false, msg: '请先填写 ' + label + ' API Key' };
     if (ep.useStProxy) {
       try {
         var fetched = await fetchModels(target, target === 'textModel' ? { textModel: ep } : { banana: ep });
         return {
           ok: true,
-          msg: '✅ 酒馆后端代理连通正常，拉取到 ' + fetched.total + ' 个模型（当前所选：' + (ep.model || '未选') + '）',
+          msg: '酒馆后端代理连通正常，拉取到 ' + fetched.total + ' 个模型（当前所选：' + (ep.model || '未选') + '）',
           models: fetched.models
         };
       } catch (eP) {
         var hostProbe = await probeZhihuiji();
         if (!hostProbe || !hostProbe.inHost) {
-          return { ok: false, msg: '⚠ 未处于 SillyTavern 宿主中，无法使用酒馆后端代理（请关闭代理改用直连）' };
+          return { ok: false, msg: '未处于 SillyTavern 宿主中，无法使用酒馆后端代理（请关闭代理改用直连）' };
         }
-        return { ok: false, msg: '⚠ 酒馆代理连通失败：' + ((eP && eP.message) || eP) };
+        return { ok: false, msg: '酒馆代理连通失败：' + ((eP && eP.message) || eP) };
       }
     }
     try {
       var res = await fetchModels(target, target === 'textModel' ? { textModel: ep } : { banana: ep });
       return {
         ok: true,
-        msg: '✅ ' + label + ' 接口连通正常，已发现 ' + res.total + ' 个可用模型（当前模型：' + (ep.model || '未选') + '）',
+        msg: label + ' 接口连通正常，已发现 ' + res.total + ' 个可用模型（当前模型：' + (ep.model || '未选') + '）',
         models: res.models
       };
     } catch (err) {
       var msg = String((err && err.message) || err);
       if (/HTTP 401|HTTP 403/i.test(msg)) {
-        return { ok: false, msg: '⚠ API Key 鉴权未通过（' + msg + '）' };
+        return { ok: false, msg: 'API Key 鉴权未通过（' + msg + '）' };
       }
       if (/HTTP 404|HTTP 405|为空/i.test(msg)) {
-        return { ok: true, msg: 'ℹ 服务可达（/models 返回：' + msg + '；部分中转不开放列表接口，可直接手填模型名使用）' };
+        return { ok: true, msg: '服务可达（/models 返回：' + msg + '；部分中转不开放列表接口，可直接手填模型名使用）' };
       }
-      return { ok: false, msg: '⚠ 连接失败：' + msg };
+      return { ok: false, msg: '连接失败：' + msg };
     }
   }
 
@@ -1292,11 +1465,20 @@
     if (prov === 'zhihuiji') {
       var probe = await probeZhihuiji();
       if (probe.available && probe.enabled && !probe.issue) {
-        return { ok: true, msg: '✅ 智绘姬 (st-chatu8) 已就绪（当前生图后端：' + (probe.mode || '默认') + '）', detail: probe };
+        return { ok: true, msg: '智绘姬 (st-chatu8) 已就绪（当前生图后端：' + (probe.mode || '默认') + '）', detail: probe };
       }
-      return { ok: false, msg: '⚠ 智绘姬未就绪：' + (probe.issue || '未检测到已启用的 st-chatu8 扩展'), detail: probe };
+      return { ok: false, msg: '智绘姬未就绪：' + (probe.issue || '未检测到已启用的 st-chatu8 扩展'), detail: probe };
     }
     return await testEndpointConnection(cfg.banana, 'Banana', 'banana');
+  }
+
+  async function hostFetchImage(url) {
+    try {
+      var res = await callHostRpc('fetch_public_image', { url: String(url || '') }, 7000);
+      return (res && res.dataUrl) ? String(res.dataUrl) : '';
+    } catch (_e) {
+      return '';
+    }
   }
 
   async function generate(opts) {
@@ -1309,13 +1491,15 @@
     return await generateViaBanana(opts, cfg, onProgress);
   }
 
-  // ==================== 两段式出图总管：文本模型联网搜索编词 → 生图模型出图 ====================
+  // ==================== 两段式出图总管：实景参考看图编词 → 多图锚定生图 ====================
   async function generateWithPipeline(opts) {
     opts = opts || {};
     var cfg = opts.config ? mergeConfig(opts.config) : getConfig();
     var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
     var onPromptReady = typeof opts.onPromptReady === 'function' ? opts.onPromptReady : null;
     var finalPrompt = String(opts.prompt || '').trim();
+    var renderStyle = opts.renderStyle || cfg.renderStyle || 'faithful_25d';
+    var refImages = normalizeRefImages(opts);
     var research = null;
 
     var shouldUseTextModel = Boolean(cfg.textModel && cfg.textModel.enabled && !opts.skipTextModel);
@@ -1325,7 +1509,9 @@
         cityObj: opts.cityObj,
         countryObj: opts.countryObj,
         mode: opts.mode || 'day',
+        renderStyle: renderStyle,
         dayPrompt: opts.dayPrompt || '',
+        refImages: refImages,
         config: cfg,
         onProgress: onProgress
       });
@@ -1344,7 +1530,9 @@
     var dataUrl = await generate({
       prompt: finalPrompt,
       refImage: opts.refImage || '',
+      refImages: refImages,
       mode: opts.mode || 'day',
+      renderStyle: renderStyle,
       config: cfg,
       onProgress: function (msg) {
         if (onProgress) onProgress((shouldUseTextModel ? '2/2 ' : '') + String(msg || '正在生图…'));
@@ -1355,32 +1543,38 @@
       imageData: dataUrl,
       prompt: finalPrompt,
       research: research,
+      refCount: refImages.length,
+      renderStyle: renderStyle,
       provider: cfg.provider,
       imageModel: cfg.provider === 'banana' ? cfg.banana.model : 'st-chatu8',
       textModel: research ? research.model : ''
     };
   }
 
-  function buildDefaultPrompts(place, cityObj, countryObj) {
+  function buildDefaultPrompts(place, cityObj, countryObj, renderStyle) {
     var locName = (place && place.name) || 'Landmark';
     var cityName = (cityObj && cityObj.name) || (place && place.zone) || '';
     var coName = (countryObj && countryObj.name) || '';
     var locFull = [locName, cityName, coName].filter(Boolean).join(', ');
-    var dayPrompt =
-      'Ultra-detailed 2.5D architectural isometric aerial diorama of ' + locFull +
-      ', crisp realistic urban buildings, landscaped streets, clear daylight sunlight, sharp architectural edges, tilt-shift luxury miniature city aesthetic, zero text labels, zero watermark, 16:9 wide angle';
+    var dayPrompt = renderStyle === 'photoreal_street'
+      ? 'Authentic photorealistic real-world photograph of ' + locFull + ', 35mm documentary architectural and street-level view, true-to-life local buildings, natural materials, real road geometry, trees and neighborhood atmosphere, natural daylight, zero text overlays, zero watermark, 16:9 wide angle'
+      : 'Faithful 45-degree elevated 2.5D architectural aerial photograph of ' + locFull + ', strictly matching real-world building footprints, roof shapes, authentic facade materials, surrounding roads and greenery, natural crisp daylight, NOT a plastic toy miniature, zero text labels, zero watermark, 16:9 wide angle';
     var nightPrompt =
-      'Exact same camera angle, exact same building layout and pixel-locked geometry as the reference image, transform into dramatic luxury night scene of ' + locFull +
-      ', glowing warm golden architectural lighting, illuminated windows, shimmering streetlamps, deep obsidian night sky, ultra-sharp details, zero text labels, zero watermark, 16:9 wide angle';
+      'Exact same camera angle, exact same building layout and pixel-locked geometry as the reference image, transform into realistic night photography of ' + locFull +
+      ', authentic warm streetlamps, illuminated building windows, natural evening sky, sharp details, zero text labels, zero watermark, 16:9 wide angle';
     return { day: dayPrompt, night: nightPrompt };
   }
 
   window.__SHN_EARTH_IMG_GEN__ = {
-    version: '1.1.0',
+    version: '1.2.0',
     DEFAULT_CONFIG: deepClone(DEFAULT_CONFIG),
     getConfig: getConfig,
     setConfig: setConfig,
     isTextModelConfigured: isTextModelConfigured,
+    normalizeRefImages: normalizeRefImages,
+    buildImageRoleGuide: buildImageRoleGuide,
+    buildBananaRequestBody: buildBananaRequestBody,
+    hostFetchImage: hostFetchImage,
     fetchModels: fetchModels,
     probeZhihuiji: probeZhihuiji,
     testConnection: testConnection,
