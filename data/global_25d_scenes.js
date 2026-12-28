@@ -796,39 +796,30 @@
     ]
   };
 
-  // 将全球 10 大名城（每城 3–5 景独立 2.5D）与中国 7 座重点城市的全部地标精准映射到对应实景画板
+  // 仅绑定画中真实呈现的地标卡片（已移除远距借图映射，确保非画中建筑可自由走 2.5D 待绘槽位）
   var PLACE_TO_SCENE = {
     // 上海静安补齐（外滩/陆家嘴/新天地/世纪公园走 drill25d）
     spot_jingan:      { sceneId: 'sh_jingan', poiId: 'ja_plaza66' },
-    // 北京 5 处 → 3 套独立 2.5D
+    // 北京 3 处 → 3 套独立 2.5D（金融街/首都机场已解绑走独立槽位）
     bj_guomao:        { sceneId: 'bj_cbd', poiId: 'bj_zun' },
-    bj_fin:           { sceneId: 'bj_cbd', poiId: 'bj_fund' },
     bj_shichahai:     { sceneId: 'bj_shichahai', poiId: 'bj_sh_courtyard' },
     bj_sanlitun:      { sceneId: 'bj_sanlitun', poiId: 'bj_slt_plaza' },
-    bj_fbo:           { sceneId: 'bj_sanlitun', poiId: 'bj_slt_river' },
-    // 香港 5 处 → 3 套独立 2.5D
+    // 香港 3 处 → 3 套独立 2.5D（跑马地/深湾游艇会已解绑走独立槽位）
     hk_ifc:           { sceneId: 'hk_central', poiId: 'hk_2ifc' },
-    hk_jockey:        { sceneId: 'hk_central', poiId: 'hk_boc' },
     hk_peak:          { sceneId: 'hk_peak', poiId: 'hk_pk_barker' },
     hk_peninsula:     { sceneId: 'hk_tst', poiId: 'hk_tst_peninsula' },
-    hk_marina:        { sceneId: 'hk_tst', poiId: 'hk_tst_yacht' },
-    // 中国 7 座重点城市（26 处地标 → 7 套城市全景 2.5D）
+    // 中国 7 座重点城市（仅保留画中真实出现的地标）
     cn_shenzhen:      { sceneId: 'cn_sz_bay', poiId: 'sz_one' },
     cn_sz_pingan:     { sceneId: 'cn_sz_bay', poiId: 'sz_pingan' },
-    cn_sz_qianhai:    { sceneId: 'cn_sz_bay', poiId: 'sz_chunshun' },
     cn_sz_shekou:     { sceneId: 'cn_sz_bay', poiId: 'sz_marina' },
     cn_gz_tower:      { sceneId: 'cn_gz_zhujiang', poiId: 'gz_canton' },
     cn_gz_zhujiang:   { sceneId: 'cn_gz_zhujiang', poiId: 'gz_east' },
     cn_gz_ersha:      { sceneId: 'cn_gz_zhujiang', poiId: 'gz_ersha' },
-    cn_gz_shamian:    { sceneId: 'cn_gz_zhujiang', poiId: 'gz_bridge' },
     cn_hz_westlake:   { sceneId: 'cn_hz_westlake', poiId: 'hz_sudi' },
     cn_hz_leifeng:    { sceneId: 'cn_hz_westlake', poiId: 'hz_leifeng' },
     cn_hz_qianjiang:  { sceneId: 'cn_hz_westlake', poiId: 'hz_qianjiang' },
-    cn_hz_xixi:       { sceneId: 'cn_hz_westlake', poiId: 'hz_courtyard' },
     cn_cd_taikooli:   { sceneId: 'cn_cd_taikooli', poiId: 'cd_taikoo' },
-    cn_cd_kuanzhai:   { sceneId: 'cn_cd_taikooli', poiId: 'cd_daci' },
     cn_cd_twintower:  { sceneId: 'cn_cd_taikooli', poiId: 'cd_twin' },
-    cn_cd_luxelakes:  { sceneId: 'cn_cd_taikooli', poiId: 'cd_ifs' },
     cn_cq_raffles:    { sceneId: 'cn_cq_yuzhong', poiId: 'cq_raffles' },
     cn_cq_hongyadong: { sceneId: 'cn_cq_yuzhong', poiId: 'cq_hongya' },
     cn_cq_jfb:        { sceneId: 'cn_cq_yuzhong', poiId: 'cq_jfb' },
@@ -839,7 +830,6 @@
     cn_sanya:         { sceneId: 'cn_sy_bay', poiId: 'sy_marina' },
     cn_sy_phoenix:    { sceneId: 'cn_sy_bay', poiId: 'sy_phoenix' },
     cn_sy_yalong:     { sceneId: 'cn_sy_bay', poiId: 'sy_villas' },
-    cn_sy_haitang:    { sceneId: 'cn_sy_bay', poiId: 'sy_bay' },
     // 东京 6 处 → 3 套独立 2.5D
     jp_tyo_ginza:     { sceneId: 'jp_tokyo', poiId: 'tyo_wako' },
     jp_tyo_aman:      { sceneId: 'jp_tokyo', poiId: 'tyo_palace' },
@@ -847,13 +837,12 @@
     jp_tyo_kaiseki:   { sceneId: 'jp_tokyo', poiId: 'tyo_kaiseki' },
     jp_tyo_omote:     { sceneId: 'jp_omotesando', poiId: 'tyo_om_ave' },
     jp_tyo_bay:       { sceneId: 'jp_tokyobay', poiId: 'tyo_bay_bridge' },
-    // 纽约 6 处 → 3 套独立 2.5D
+    // 纽约 5 处 → 3 套独立 2.5D（上东区苏富比已解绑）
     us_nyc_b57:       { sceneId: 'us_nyc', poiId: 'nyc_b57' },
     us_nyc_5th:       { sceneId: 'us_nyc', poiId: 'nyc_esb' },
     us_nyc_wall:      { sceneId: 'us_wallst', poiId: 'nyc_ws_nyse' },
     us_nyc_heli:      { sceneId: 'us_wallst', poiId: 'nyc_ws_heli' },
     us_nyc_soho:      { sceneId: 'us_soho', poiId: 'nyc_sh_lofts' },
-    us_nyc_sotheby:   { sceneId: 'us_soho', poiId: 'nyc_sh_gallery' },
     // 巴黎 6 处 → 3 套独立 2.5D
     fr_par_vendome:   { sceneId: 'fr_paris', poiId: 'par_vendome' },
     fr_par_seine:     { sceneId: 'fr_paris', poiId: 'par_bridge' },
@@ -861,32 +850,28 @@
     fr_par_michelin:  { sceneId: 'fr_champs', poiId: 'par_ch_ave' },
     fr_par_louvre:    { sceneId: 'fr_louvre_left', poiId: 'par_lv_pyramid' },
     fr_par_left:      { sceneId: 'fr_louvre_left', poiId: 'par_lv_stgermain' },
-    // 伦敦 6 处 → 3 套独立 2.5D
+    // 伦敦 5 处 → 3 套独立 2.5D（巴特西直升机坪已解绑）
     gb_lon_city:      { sceneId: 'gb_london', poiId: 'lon_gherkin' },
     gb_lon_mayfair:   { sceneId: 'gb_mayfair', poiId: 'lon_mf_square' },
     gb_lon_savile:    { sceneId: 'gb_mayfair', poiId: 'lon_mf_savile' },
     gb_lon_christie:  { sceneId: 'gb_mayfair', poiId: 'lon_mf_arcade' },
     gb_lon_hyde:      { sceneId: 'gb_hyde', poiId: 'lon_hp_one' },
-    gb_lon_heli:      { sceneId: 'gb_hyde', poiId: 'lon_hp_belgravia' },
-    // 迪拜 6 处 → 3 套独立 2.5D
+    // 迪拜 5 处 → 3 套独立 2.5D（保税艺术金库已解绑）
     ae_dxb_burj:      { sceneId: 'ae_dubai', poiId: 'dxb_burj' },
     ae_dxb_difc:      { sceneId: 'ae_dubai', poiId: 'dxb_difc' },
     ae_dxb_palm:      { sceneId: 'ae_palm', poiId: 'dxb_pm_villas' },
     ae_dxb_burjalarab:{ sceneId: 'ae_palm', poiId: 'dxb_pm_sail' },
     ae_dxb_marina:    { sceneId: 'ae_marina', poiId: 'dxb_mn_canal' },
-    ae_dxb_vault:     { sceneId: 'ae_marina', poiId: 'dxb_mn_towers' },
-    // 新加坡 5 处 → 3 套独立 2.5D
+    // 新加坡 4 处 → 3 套独立 2.5D（实里达航站楼已解绑）
     sg_mbs:           { sceneId: 'sg_marina', poiId: 'sg_mbs_25d' },
     sg_raffles:       { sceneId: 'sg_marina', poiId: 'sg_raffles_25d' },
     sg_sentosa:       { sceneId: 'sg_sentosa', poiId: 'sg_st_villas' },
-    sg_seletar:       { sceneId: 'sg_sentosa', poiId: 'sg_st_bay' },
     sg_orchard:       { sceneId: 'sg_orchard', poiId: 'sg_or_ion' },
-    // 首尔 5 处 → 3 套独立 2.5D
+    // 首尔 4 处 → 3 套独立 2.5D（汝矣岛已解绑）
     kr_sel_cheongdam: { sceneId: 'kr_seoul', poiId: 'kr_cheongdam_25d' },
     kr_sel_lotte:     { sceneId: 'kr_seoul', poiId: 'kr_lotte_25d' },
     kr_sel_hannam:    { sceneId: 'kr_hannam', poiId: 'kr_hn_unv' },
-    kr_sel_seongsu:   { sceneId: 'kr_seongsu', poiId: 'kr_ss_brick' },
-    kr_sel_yeouido:   { sceneId: 'kr_seongsu', poiId: 'kr_ss_river' }
+    kr_sel_seongsu:   { sceneId: 'kr_seongsu', poiId: 'kr_ss_brick' }
   };
 
   var CITY_DEFAULT_SCENE = {
@@ -908,24 +893,201 @@
     seoul: 'kr_seoul'
   };
 
+  // 39 套现成 2.5D 实景的逐栋建筑级覆盖锚点（[lon, lat, radiusMeters, mode, scopeId, poiId, prio]）
+  // 严格只覆盖画面中真实存在的建筑/地标实体（建筑 110~220m，大型公园/广场上限 300m），绝不做全城兜底
+  var SCENE_BUILDING_ANCHORS = [
+    // 上海 L4 外滩万国建筑群（仅中山东一路江岸建筑带）
+    [121.4905, 31.2401, 120, 'L4', 'bund', 'bund_peace_hotel', 2],
+    [121.4904, 31.2392, 110, 'L4', 'bund', 'bund_boc', 2],
+    [121.4901, 31.2371, 120, 'L4', 'bund', 'bund_customs', 2],
+    [121.4899, 31.2356, 120, 'L4', 'bund', 'bund_hsbc', 2],
+    [121.4906, 31.2414, 120, 'L4', 'bund', 'bund_rooftop_club', 2],
+    [121.4898, 31.2336, 130, 'L4', 'bund', 'bund_roosevelt', 2],
+    [121.4914, 31.2382, 120, 'L4', 'bund', 'bund_promenade', 2],
+    // 上海 L4 陆家嘴金融核心（仅核心塔群与中心绿地）
+    [121.4998, 31.2397, 170, 'L4', 'lujiazui', 'ljz_pearl', 2],
+    [121.5008, 31.2382, 120, 'L4', 'lujiazui', 'ljz_ring', 2],
+    [121.5015, 31.2362, 140, 'L4', 'lujiazui', 'ljz_ifc', 2],
+    [121.5056, 31.2335, 150, 'L4', 'lujiazui', 'ljz_sh_tower', 2],
+    [121.5057, 31.2353, 140, 'L4', 'lujiazui', 'ljz_jinmao', 2],
+    [121.5077, 31.2347, 140, 'L4', 'lujiazui', 'ljz_swfc', 2],
+    [121.5045, 31.2380, 160, 'L4', 'lujiazui', 'ljz_park', 2],
+    [121.4976, 31.2368, 130, 'L4', 'lujiazui', 'ljz_marina', 2],
+    // 上海 静安寺与恒隆顶奢商圈
+    [121.4457, 31.2233, 140, 'G25D', 'sh_jingan', 'ja_temple', 2],
+    [121.4454, 31.2244, 130, 'G25D', 'sh_jingan', 'ja_jiuguang', 2],
+    [121.4472, 31.2216, 150, 'G25D', 'sh_jingan', 'ja_park', 2],
+    [121.4502, 31.2232, 140, 'G25D', 'sh_jingan', 'ja_kerry', 2],
+    [121.4535, 31.2283, 140, 'G25D', 'sh_jingan', 'ja_plaza66', 2],
+    // 上海 L3 黄浦 / 浦东（仅画中具体地标点，优先级低于 L4）
+    [121.4748, 31.2196, 170, 'L3', 'huangpu', 'hp_xintiandi', 1],
+    [121.4694, 31.2156, 150, 'L3', 'huangpu', 'hp_sinan', 1],
+    [121.4737, 31.2298, 180, 'L3', 'huangpu', 'hp_peoples_sq', 1],
+    [121.4922, 31.2272, 170, 'L3', 'huangpu', 'hp_yuyuan', 1],
+    [121.4908, 31.2442, 120, 'L3', 'huangpu', 'hp_waibaidu', 1],
+    [121.5515, 31.2175, 280, 'L3', 'pudong', 'pd_century_park', 1],
+    [121.4808, 31.1538, 190, 'L3', 'pudong', 'pd_qiantan', 1],
+    [121.4978, 31.2414, 140, 'L3', 'pudong', 'pd_iccc', 1],
+    // 北京（国贸 CBD / 什刹海 / 三里屯亮马河）
+    [116.4660, 39.9125, 160, 'G25D', 'bj_cbd', 'bj_zun', 2],
+    [116.4642, 39.9154, 160, 'G25D', 'bj_cbd', 'bj_cctv', 2],
+    [116.4596, 39.9098, 160, 'G25D', 'bj_cbd', 'bj_cw', 2],
+    [116.4618, 39.9085, 140, 'G25D', 'bj_cbd', 'bj_bridge', 2],
+    [116.3878, 39.9412, 180, 'G25D', 'bj_shichahai', 'bj_sh_courtyard', 2],
+    [116.3910, 39.9396, 140, 'G25D', 'bj_shichahai', 'bj_sh_bridge', 2],
+    [116.3958, 39.9403, 150, 'G25D', 'bj_shichahai', 'bj_sh_drum', 2],
+    [116.4545, 39.9348, 180, 'G25D', 'bj_sanlitun', 'bj_slt_plaza', 2],
+    [116.4638, 39.9465, 170, 'G25D', 'bj_sanlitun', 'bj_slt_river', 2],
+    // 香港（中环 / 太平山顶 / 尖沙咀）
+    [114.1585, 22.2855, 160, 'G25D', 'hk_central', 'hk_2ifc', 2],
+    [114.1615, 22.2793, 140, 'G25D', 'hk_central', 'hk_boc', 2],
+    [114.1594, 22.2800, 140, 'G25D', 'hk_central', 'hk_hsbc', 2],
+    [114.1604, 22.2870, 150, 'G25D', 'hk_central', 'hk_pier', 2],
+    [114.1542, 22.2712, 170, 'G25D', 'hk_peak', 'hk_pk_barker', 2],
+    [114.1499, 22.2711, 160, 'G25D', 'hk_peak', 'hk_pk_tower', 2],
+    [114.1719, 22.2951, 150, 'G25D', 'hk_tst', 'hk_tst_peninsula', 2],
+    [114.1743, 22.2943, 160, 'G25D', 'hk_tst', 'hk_tst_k11', 2],
+    [114.1695, 22.2937, 150, 'G25D', 'hk_tst', 'hk_tst_clock', 2],
+    // 深圳 / 广州 / 杭州 / 成都 / 重庆 / 澳门 / 三亚
+    [113.9456, 22.5152, 180, 'G25D', 'cn_sz_bay', 'sz_one', 2],
+    [113.9478, 22.5194, 160, 'G25D', 'cn_sz_bay', 'sz_chunshun', 2],
+    [114.0558, 22.5333, 170, 'G25D', 'cn_sz_bay', 'sz_pingan', 2],
+    [113.9145, 22.4785, 200, 'G25D', 'cn_sz_bay', 'sz_marina', 2],
+    [113.3245, 23.1064, 180, 'G25D', 'cn_gz_zhujiang', 'gz_canton', 2],
+    [113.3278, 23.1194, 180, 'G25D', 'cn_gz_zhujiang', 'gz_east', 2],
+    [113.3065, 23.1112, 200, 'G25D', 'cn_gz_zhujiang', 'gz_ersha', 2],
+    [113.3326, 23.1118, 160, 'G25D', 'cn_gz_zhujiang', 'gz_bridge', 2],
+    [120.1408, 30.2478, 260, 'G25D', 'cn_hz_westlake', 'hz_sudi', 2],
+    [120.1488, 30.2314, 180, 'G25D', 'cn_hz_westlake', 'hz_leifeng', 2],
+    [120.2128, 30.2465, 200, 'G25D', 'cn_hz_westlake', 'hz_qianjiang', 2],
+    [104.0818, 30.6538, 180, 'G25D', 'cn_cd_taikooli', 'cd_taikoo', 2],
+    [104.0824, 30.6522, 140, 'G25D', 'cn_cd_taikooli', 'cd_daci', 2],
+    [104.0796, 30.6548, 150, 'G25D', 'cn_cd_taikooli', 'cd_ifs', 2],
+    [104.0698, 30.5802, 180, 'G25D', 'cn_cd_taikooli', 'cd_twin', 2],
+    [106.5872, 29.5656, 180, 'G25D', 'cn_cq_yuzhong', 'cq_raffles', 2],
+    [106.5778, 29.5632, 160, 'G25D', 'cn_cq_yuzhong', 'cq_hongya', 2],
+    [106.5750, 29.5558, 160, 'G25D', 'cn_cq_yuzhong', 'cq_jfb', 2],
+    [106.5968, 29.5605, 180, 'G25D', 'cn_cq_yuzhong', 'cq_nanbin', 2],
+    [113.5688, 22.1476, 200, 'G25D', 'cn_mo_cotai', 'mo_cotai', 2],
+    [113.5432, 22.1904, 170, 'G25D', 'cn_mo_cotai', 'mo_lisboa', 2],
+    [113.5345, 22.1825, 180, 'G25D', 'cn_mo_cotai', 'mo_bridge', 2],
+    [109.4968, 18.2215, 200, 'G25D', 'cn_sy_bay', 'sy_marina', 2],
+    [109.4882, 18.2435, 220, 'G25D', 'cn_sy_bay', 'sy_phoenix', 2],
+    [109.6395, 18.2022, 240, 'G25D', 'cn_sy_bay', 'sy_villas', 2],
+    // 东京（银座·东京塔 / 表参道·南青山 / 东京湾·台场）
+    [139.7649, 35.6717, 170, 'G25D', 'jp_tokyo', 'tyo_wako', 2],
+    [139.7454, 35.6586, 170, 'G25D', 'jp_tokyo', 'tyo_tower', 2],
+    [139.7405, 35.6606, 160, 'G25D', 'jp_tokyo', 'tyo_azabudai', 2],
+    [139.7642, 35.6857, 170, 'G25D', 'jp_tokyo', 'tyo_palace', 2],
+    [139.7602, 35.6672, 140, 'G25D', 'jp_tokyo', 'tyo_kaiseki', 2],
+    [139.7124, 35.6652, 180, 'G25D', 'jp_omotesando', 'tyo_om_ave', 2],
+    [139.6993, 35.6764, 240, 'G25D', 'jp_omotesando', 'tyo_om_meiji', 2],
+    [139.7016, 35.6595, 160, 'G25D', 'jp_omotesando', 'tyo_om_shibuya', 2],
+    [139.7632, 35.6366, 220, 'G25D', 'jp_tokyobay', 'tyo_bay_bridge', 2],
+    [139.7753, 35.6298, 220, 'G25D', 'jp_tokyobay', 'tyo_bay_odaiba', 2],
+    // 纽约（中央公园南·中城 / 华尔街 / SoHo）
+    [-73.9798, 40.7673, 180, 'G25D', 'us_nyc', 'nyc_b57', 2],
+    [-73.9654, 40.7829, 280, 'G25D', 'us_nyc', 'nyc_cp', 2],
+    [-73.9857, 40.7484, 160, 'G25D', 'us_nyc', 'nyc_esb', 2],
+    [-73.9753, 40.7516, 150, 'G25D', 'us_nyc', 'nyc_chrysler', 2],
+    [-73.9742, 40.7624, 160, 'G25D', 'us_nyc', 'nyc_esb', 2],
+    [-74.0113, 40.7069, 160, 'G25D', 'us_wallst', 'nyc_ws_nyse', 2],
+    [-74.0134, 40.7127, 170, 'G25D', 'us_wallst', 'nyc_ws_owtc', 2],
+    [-74.0089, 40.7012, 160, 'G25D', 'us_wallst', 'nyc_ws_heli', 2],
+    [-74.0005, 40.7233, 180, 'G25D', 'us_soho', 'nyc_sh_lofts', 2],
+    [-73.9973, 40.7308, 170, 'G25D', 'us_soho', 'nyc_sh_wash', 2],
+    // 巴黎（旺多姆·铁塔 / 香榭丽舍·凯旋门 / 卢浮宫·左岸）
+    [2.3294, 48.8675, 160, 'G25D', 'fr_paris', 'par_vendome', 2],
+    [2.2945, 48.8584, 190, 'G25D', 'fr_paris', 'par_eiffel', 2],
+    [2.3135, 48.8639, 150, 'G25D', 'fr_paris', 'par_bridge', 2],
+    [2.3275, 48.8635, 180, 'G25D', 'fr_paris', 'par_tuileries', 2],
+    [2.2950, 48.8738, 170, 'G25D', 'fr_champs', 'par_ch_arc', 2],
+    [2.3118, 48.8698, 170, 'G25D', 'fr_champs', 'par_ch_ave', 2],
+    [2.3055, 48.8664, 160, 'G25D', 'fr_champs', 'par_ch_montaigne', 2],
+    [2.3376, 48.8606, 200, 'G25D', 'fr_louvre_left', 'par_lv_pyramid', 2],
+    [2.3332, 48.8542, 170, 'G25D', 'fr_louvre_left', 'par_lv_stgermain', 2],
+    // 伦敦（泰晤士金融城 / 梅菲尔 / 海德公园哈罗德）
+    [-0.0803, 51.5145, 160, 'G25D', 'gb_london', 'lon_gherkin', 2],
+    [-0.0886, 51.5134, 160, 'G25D', 'gb_london', 'lon_gherkin', 2],
+    [-0.0865, 51.5045, 160, 'G25D', 'gb_london', 'lon_shard', 2],
+    [-0.0754, 51.5055, 170, 'G25D', 'gb_london', 'lon_tbridge', 2],
+    [-0.0983, 51.5138, 160, 'G25D', 'gb_london', 'lon_stpaul', 2],
+    [-0.0759, 51.5081, 170, 'G25D', 'gb_london', 'lon_tower', 2],
+    [-0.1481, 51.5126, 170, 'G25D', 'gb_mayfair', 'lon_mf_square', 2],
+    [-0.1407, 51.5112, 150, 'G25D', 'gb_mayfair', 'lon_mf_savile', 2],
+    [-0.1372, 51.5058, 150, 'G25D', 'gb_mayfair', 'lon_mf_arcade', 2],
+    [-0.1605, 51.5021, 160, 'G25D', 'gb_hyde', 'lon_hp_one', 2],
+    [-0.1632, 51.4994, 160, 'G25D', 'gb_hyde', 'lon_hp_harrods', 2],
+    [-0.1657, 51.5073, 260, 'G25D', 'gb_hyde', 'lon_hp_park', 2],
+    // 迪拜（哈利法塔 / 棕榈岛帆船酒店 / 迪拜港）
+    [55.2744, 25.1972, 200, 'G25D', 'ae_dubai', 'dxb_burj', 2],
+    [55.2796, 25.1975, 180, 'G25D', 'ae_dubai', 'dxb_mall', 2],
+    [55.2804, 25.2116, 180, 'G25D', 'ae_dubai', 'dxb_difc', 2],
+    [55.1345, 25.1195, 240, 'G25D', 'ae_palm', 'dxb_pm_villas', 2],
+    [55.1852, 25.1412, 220, 'G25D', 'ae_palm', 'dxb_pm_sail', 2],
+    [55.1408, 25.0912, 220, 'G25D', 'ae_marina', 'dxb_mn_canal', 2],
+    [55.1225, 25.0795, 200, 'G25D', 'ae_marina', 'dxb_mn_wheel', 2],
+    // 新加坡（滨海湾金沙 / 圣淘沙升涛湾 / 乌节路 ION）
+    [103.8607, 1.2834, 190, 'G25D', 'sg_marina', 'sg_mbs_25d', 2],
+    [103.8593, 1.2863, 140, 'G25D', 'sg_marina', 'sg_lotus', 2],
+    [103.8515, 1.2842, 170, 'G25D', 'sg_marina', 'sg_raffles_25d', 2],
+    [103.8545, 1.2868, 150, 'G25D', 'sg_marina', 'sg_merlion', 2],
+    [103.8636, 1.2816, 220, 'G25D', 'sg_marina', 'sg_gardens', 2],
+    [103.8412, 1.2476, 240, 'G25D', 'sg_sentosa', 'sg_st_villas', 2],
+    [103.8318, 1.3040, 180, 'G25D', 'sg_orchard', 'sg_or_ion', 2],
+    [103.8160, 1.3138, 240, 'G25D', 'sg_orchard', 'sg_or_garden', 2],
+    // 首尔（江南·乐天世界塔 / 汉南洞·南山 / 圣水洞·首尔林）
+    [127.1025, 37.5125, 190, 'G25D', 'kr_seoul', 'kr_lotte_25d', 2],
+    [127.0432, 37.5256, 180, 'G25D', 'kr_seoul', 'kr_cheongdam_25d', 2],
+    [127.0112, 37.5348, 200, 'G25D', 'kr_hannam', 'kr_hn_unv', 2],
+    [126.9882, 37.5512, 180, 'G25D', 'kr_hannam', 'kr_hn_namsan', 2],
+    [127.0558, 37.5445, 180, 'G25D', 'kr_seongsu', 'kr_ss_brick', 2],
+    [127.0374, 37.5444, 240, 'G25D', 'kr_seongsu', 'kr_ss_forest', 2]
+  ];
+
+  function haversineMeters(lon1, lat1, lon2, lat2) {
+    var R = 6371000;
+    var toRad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * toRad;
+    var dLon = (lon2 - lon1) * toRad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function matchBuildingAnchor(lon, lat) {
+    if (typeof lon !== 'number' || typeof lat !== 'number' || !isFinite(lon) || !isFinite(lat)) return null;
+    var best = null;
+    var bestPrio = -1;
+    var bestDist = Infinity;
+    for (var i = 0; i < SCENE_BUILDING_ANCHORS.length; i++) {
+      var a = SCENE_BUILDING_ANCHORS[i];
+      // 快速经纬度剪枝（约 500m 内再算球面距离）
+      if (Math.abs(lon - a[0]) > 0.006 || Math.abs(lat - a[1]) > 0.005) continue;
+      var d = haversineMeters(lon, lat, a[0], a[1]);
+      if (d <= a[2]) {
+        var prio = a[6] || 1;
+        if (prio > bestPrio || (prio === bestPrio && d < bestDist)) {
+          bestPrio = prio;
+          bestDist = d;
+          best = { mode: a[3], scopeId: a[4], poiId: a[5] || null };
+        }
+      }
+    }
+    return best;
+  }
+
   function resolve25dForPlace(place) {
     if (!place) return null;
     if (place.drill25d) {
       return { mode: place.drill25d.mode, scopeId: place.drill25d.scopeId, poiId: null };
     }
-    var mapped = PLACE_TO_SCENE[place.id];
+    var mapped = place.id ? PLACE_TO_SCENE[place.id] : null;
     if (mapped) {
       return { mode: 'G25D', scopeId: mapped.sceneId, poiId: mapped.poiId };
     }
-    if (place.cityId === 'shanghai') {
-      if (typeof place.lon === 'number') {
-        if (place.lon >= 121.494) return { mode: 'L4', scopeId: 'lujiazui', poiId: null };
-        if (place.lon <= 121.464) return { mode: 'G25D', scopeId: 'sh_jingan', poiId: null };
-      }
-      return { mode: 'L4', scopeId: 'bund', poiId: null };
-    }
-    if (place.cityId && CITY_DEFAULT_SCENE[place.cityId]) {
-      return { mode: 'G25D', scopeId: CITY_DEFAULT_SCENE[place.cityId], poiId: null };
+    if (typeof place.lon === 'number' && typeof place.lat === 'number') {
+      return matchBuildingAnchor(place.lon, place.lat);
     }
     return null;
   }
@@ -942,6 +1104,8 @@
     CITY_SCENES: CITY_SCENES,
     PLACE_TO_SCENE: PLACE_TO_SCENE,
     CITY_DEFAULT_SCENE: CITY_DEFAULT_SCENE,
+    SCENE_BUILDING_ANCHORS: SCENE_BUILDING_ANCHORS,
+    matchBuildingAnchor: matchBuildingAnchor,
     resolve25dForPlace: resolve25dForPlace,
     getCityScenes: getCityScenes
   };

@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.8</title>
+<title>万界神豪 · 都市地图 v1.0.9</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -2530,7 +2530,7 @@ function bootApp() {
       lat: res.lat,
       liveSource: res.source,
       liveGranularity: res.granularity,
-      nearCurated: bestKm <= 12 ? nearCurated : null,
+      nearCurated: (nearCurated && bestKm <= 0.35 && Boolean(get25dTarget(nearCurated))) ? nearCurated : null,
       nearCuratedKm: bestKm,
       summary: '实时同步自当前 SillyTavern 对话最新楼层（' + sourceLabelZh(res.source) + '）。可在顶部搜索栏输入全球任意地点规划线路，或点击附近地标进入 2.5D 实景。',
       actions: nearCurated && bestKm <= 30 ? [{
@@ -2926,7 +2926,7 @@ function bootApp() {
       stageBanner.classList.remove('is-hidden');
       var locName = (state.liveResolved && state.liveResolved.displayLabel) || state.liveLocText;
       var locSuffix = locName ? (' · 当前：' + locName) : '';
-      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.8');
+      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.9');
       bannerText.textContent = '都市地图 ' + emVer + ' · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
     } else if (z < 6.4 && !state.forceSatellite) {
       stageBanner.classList.remove('is-hidden');
@@ -2948,7 +2948,7 @@ function bootApp() {
     if (!name) return;
     var coords = f.geometry && f.geometry.type === 'Point' ? f.geometry.coordinates : [e.lngLat.lng, e.lngLat.lat];
     var nearCity = findNearestCity(coords[0], coords[1], 1.5);
-    var hasCity25d = Boolean(nearCity && get25dTarget({ id: '', cityId: nearCity.id, lon: coords[0], lat: coords[1] }));
+    var hasCity25d = Boolean(get25dTarget({ id: '', name: name, cityId: nearCity ? nearCity.id : null, lon: coords[0], lat: coords[1] }));
     var synth = {
       id: 'native_' + name + '_' + coords[0].toFixed(4),
       isNativePoi: true,
@@ -2957,7 +2957,7 @@ function bootApp() {
       cityId: nearCity ? nearCity.id : null,
       zone: (nearCity ? nearCity.name + ' · ' : '') + (props.subclass || props.class || '地标'),
       lon: coords[0], lat: coords[1],
-      summary: 'OpenFreeMap 全球实时矢量地标（' + (props.class || 'POI') + '）。可一键聚焦、收藏、' + (hasCity25d ? '直进所属名城 2.5D Banana 昼夜实景画板' : '打开 2.5D Banana 实景画板槽位') + '或预填前往行动句。',
+      summary: 'OpenFreeMap 全球实时矢量地标（' + (props.class || 'POI') + '）。可一键聚焦、收藏、' + (hasCity25d ? '直进该建筑所属 2.5D 昼夜实景画板' : '打开 2.5D Banana 实景画板槽位') + '或预填前往行动句。',
       actions: [{ label: '前往「' + name + '」逛逛', text: '我沿着地图指引前往' + (nearCity ? nearCity.name : '') + '的' + name + '，打算在附近转转看看最新动向。' }]
     };
     selectPlace(synth, true);
