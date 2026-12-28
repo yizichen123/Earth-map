@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.5 独立全屏云端脚本（多端自适应UI + Banana拉取模型 + 文本模型联网编词生图流水线 + 放大清晰度优化）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.5）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.6 独立全屏云端脚本（实时玩家区级定位 + 全球联网搜地与线路图 + Unslop 界面精修）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.6）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.5/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.5/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.6/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.6/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.5';
+  var VERSION = 'v1.0.6';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
@@ -76,6 +76,11 @@
     lastFillFn: null,
     lastVisibleState: null,
     syncTimer: 0,
+    liveSyncTimer: 0,
+    openSeq: 0,
+    lastSyncSig: '',
+    lastLocTitle: '',
+    stListeners: [],
     suppressClickUntil: 0,
     destroyed: false
   };
@@ -151,7 +156,51 @@
     return null;
   }
 
+  function getSTContext() {
+    try {
+      var st = hostWin.SillyTavern || window.SillyTavern;
+      if (st && typeof st.getContext === 'function') return st.getContext();
+    } catch (_eCtx) {}
+    return null;
+  }
+
+  function readChatLocationContext() {
+    var out = { stat: null, locText: '', recentLocations: [], chatId: '' };
+    try {
+      var ctx = getSTContext();
+      if (!ctx) return out;
+      if (typeof ctx.getCurrentChatId === 'function') {
+        out.chatId = String(ctx.getCurrentChatId() || '');
+      } else if (ctx.chatId) {
+        out.chatId = String(ctx.chatId);
+      }
+      if (!Array.isArray(ctx.chat) || !ctx.chat.length) return out;
+      var seen = Object.create(null);
+      for (var i = ctx.chat.length - 1; i >= 0; i--) {
+        var m = ctx.chat[i];
+        if (!m || !m.variables) continue;
+        var sv = Array.isArray(m.variables) ? m.variables[m.swipe_id || 0] : m.variables;
+        var sd = sv && sv.stat_data && typeof sv.stat_data === 'object' ? sv.stat_data : null;
+        if (!sd) continue;
+        if (!out.stat) out.stat = sd;
+        var loc = sd.user && (sd.user.位置 || sd.user.location);
+        var locStr = loc ? String(loc).trim() : '';
+        if (locStr && !/^(未知|暂无|无|--|—|探测中)$/.test(locStr)) {
+          if (!out.locText) out.locText = locStr;
+          if (!seen[locStr] && out.recentLocations.length < 8) {
+            seen[locStr] = 1;
+            out.recentLocations.push(locStr);
+          }
+        }
+        if (out.stat && out.recentLocations.length >= 8) break;
+      }
+    } catch (_eChat) {}
+    return out;
+  }
+
   function readLatestStatFromHost() {
+    var chatCtx = readChatLocationContext();
+    if (chatCtx.stat) return chatCtx.stat;
     var snap = inspectLatestStatusFrame();
     if (snap && snap.stat) return snap.stat;
     try {
@@ -191,8 +240,9 @@
 
   function buildFabOpenPayload() {
     var snap = inspectLatestStatusFrame();
-    var statObj = (snap && snap.stat) || readLatestStatFromHost();
-    var locText = (snap && snap.locText) || (statObj && statObj.user && (statObj.user.位置 || statObj.user.location)) || '';
+    var chatCtx = readChatLocationContext();
+    var statObj = chatCtx.stat || (snap && snap.stat) || readLatestStatFromHost();
+    var locText = chatCtx.locText || (snap && snap.locText) || (statObj && statObj.user && (statObj.user.位置 || statObj.user.location)) || '';
     var theme = (snap && snap.theme) || 'obsidian';
     if (!snap) {
       try {
@@ -203,6 +253,8 @@
     return {
       stat: statObj,
       locText: String(locText || ''),
+      recentLocations: chatCtx.recentLocations || [],
+      chatId: chatCtx.chatId || '',
       theme: theme,
       fillInput: (snap && snap.fillInput) || null
     };
@@ -428,6 +480,71 @@
     return btn;
   }
 
+  function pushLiveUpdateIfNeeded(reason) {
+    if (rt.destroyed) return;
+    var p = buildFabOpenPayload();
+    var activeFemCount = p.stat && p.stat.当前在场互动女性 && typeof p.stat.当前在场互动女性 === 'object'
+      ? Object.keys(p.stat.当前在场互动女性).length : 0;
+    var sig = [p.chatId || '', p.locText || '', p.theme || '', activeFemCount, (p.recentLocations || []).join('|')].join('::');
+    if (rt.fabEl) {
+      var nextTitle = p.locText
+        ? ('当前位置：' + p.locText + ' · 点击展开' + MODULE_NAME + '（可拖拽）')
+        : ('点击展开全屏 ' + MODULE_NAME + '（可拖拽移动位置）');
+      if (rt.lastLocTitle !== nextTitle) {
+        rt.lastLocTitle = nextTitle;
+        rt.fabEl.title = nextTitle;
+      }
+    }
+    if (!rt.isOpen || !rt.frameReady) return;
+    if (reason === 'poll' && sig === rt.lastSyncSig) return;
+    rt.lastSyncSig = sig;
+    pushSyncPayload({
+      stat: p.stat,
+      locText: p.locText,
+      recentLocations: p.recentLocations,
+      chatId: p.chatId,
+      theme: p.theme,
+      reason: reason === 'chat_changed' ? 'chat_changed' : 'live_update',
+      openSeq: rt.openSeq
+    });
+  }
+
+  function scheduleLiveSync(reason) {
+    if (rt.destroyed) return;
+    clearTimeout(rt.liveSyncTimer);
+    rt.liveSyncTimer = setTimeout(function () {
+      pushLiveUpdateIfNeeded(reason || 'live_update');
+    }, 260);
+  }
+
+  function bindSTEvents() {
+    var ctx = getSTContext();
+    var et = ctx && (ctx.event_types || ctx.eventTypes);
+    if (!ctx || !ctx.eventSource || !et) return;
+    var es = ctx.eventSource;
+    var msgEvents = [
+      et.MESSAGE_RECEIVED,
+      et.MESSAGE_UPDATED,
+      et.MESSAGE_EDITED,
+      et.MESSAGE_SWIPED,
+      et.CHARACTER_MESSAGE_RENDERED
+    ].filter(Boolean);
+    msgEvents.forEach(function (evName) {
+      var fn = function () { scheduleLiveSync('live_update'); };
+      es.on(evName, fn);
+      rt.stListeners.push({ es: es, evName: evName, fn: fn });
+    });
+    if (et.CHAT_CHANGED) {
+      var chatFn = function () {
+        rt.lastSyncSig = '';
+        syncFabVisibility();
+        scheduleLiveSync('chat_changed');
+      };
+      es.on(et.CHAT_CHANGED, chatFn);
+      rt.stListeners.push({ es: es, evName: et.CHAT_CHANGED, fn: chatFn });
+    }
+  }
+
   function syncFabVisibility() {
     if (rt.destroyed) return;
     var btn = ensureFabDom();
@@ -438,6 +555,7 @@
       rt.lastVisibleState = shouldShow;
       btn.style.display = shouldShow ? 'inline-flex' : 'none';
     }
+    pushLiveUpdateIfNeeded('poll');
   }
 
   function onHostResize() {
@@ -555,6 +673,10 @@
         name: MODULE_NAME,
         theme: payload.theme || 'obsidian',
         locText: payload.locText || '',
+        recentLocations: Array.isArray(payload.recentLocations) ? payload.recentLocations : [],
+        chatId: payload.chatId || '',
+        reason: payload.reason || 'live_update',
+        openSeq: Number(payload.openSeq) || 0,
         stat: payload.stat || null
       }, '*');
     } catch (_ePost) {}
@@ -565,6 +687,7 @@
     opts = opts || {};
     var overlay = ensureOverlayDom();
     rt.isOpen = true;
+    rt.openSeq = (rt.openSeq || 0) + 1;
     rt.usedNativeFs = false;
     if (typeof opts.fillInput === 'function') rt.lastFillFn = opts.fillInput;
 
@@ -583,10 +706,21 @@
       }
     } catch (_eFs) {}
 
-    var statObj = opts.stat || readLatestStatFromHost();
-    var locText = opts.locText || (statObj && statObj.user && (statObj.user.位置 || statObj.user.location)) || '';
+    var chatCtx = readChatLocationContext();
+    var statObj = opts.stat || chatCtx.stat || readLatestStatFromHost();
+    var locText = opts.locText || chatCtx.locText || (statObj && statObj.user && (statObj.user.位置 || statObj.user.location)) || '';
+    var recentLocations = Array.isArray(opts.recentLocations) ? opts.recentLocations : (chatCtx.recentLocations || []);
+    var chatId = opts.chatId || chatCtx.chatId || '';
     var theme = opts.theme || 'obsidian';
-    pushSyncPayload({ stat: statObj, locText: String(locText || ''), theme: theme });
+    pushSyncPayload({
+      stat: statObj,
+      locText: String(locText || ''),
+      recentLocations: recentLocations,
+      chatId: chatId,
+      theme: theme,
+      reason: 'open',
+      openSeq: rt.openSeq
+    });
 
     if (rt.frameReady && rt.loadingEl) rt.loadingEl.style.display = 'none';
     loadMapHtmlIfNeeded();
@@ -1032,6 +1166,14 @@
     rt.destroyed = true;
     closeMap(false);
     clearInterval(rt.syncTimer);
+    clearTimeout(rt.liveSyncTimer);
+    for (var i = 0; i < rt.stListeners.length; i++) {
+      try {
+        var l = rt.stListeners[i];
+        if (l.es && typeof l.es.removeListener === 'function') l.es.removeListener(l.evName, l.fn);
+      } catch (_eRm) {}
+    }
+    rt.stListeners = [];
     hostDoc.removeEventListener('fullscreenchange', onFullscreenChange);
     hostDoc.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     hostWin.removeEventListener('keydown', onKeyDown);
@@ -1052,6 +1194,7 @@
   try { window.addEventListener('pagehide', destroyRuntime); } catch (_ePh) {}
 
   syncFabVisibility();
+  bindSTEvents();
   rt.syncTimer = setInterval(syncFabVisibility, 1500);
   setTimeout(syncFabVisibility, 300);
 

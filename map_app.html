@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.5</title>
+<title>万界神豪 · 都市地图 v1.0.6</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -16,50 +16,67 @@
   }
   :root {
     --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* ==================== 双主题配色（精准复刻参考图：曜石鎏金 / 极简白昼） ==================== */
+  /* ==================== 双主题配色（曜石鎏金 / 极简白昼 · Unslop 制图仪克制色阶） ==================== */
   body[data-theme="obsidian"] {
-    --page-bg: #070b12;
-    --glass: rgba(15, 20, 29, 0.88);
-    --glass-strong: rgba(13, 18, 27, 0.95);
-    --surface-2: rgba(24, 31, 44, 0.90);
-    --border: rgba(226, 190, 118, 0.28);
-    --border-soft: rgba(255, 255, 255, 0.11);
-    --text: #f2f4f8;
-    --text-muted: #98a4b8;
-    --gold: #e6c278;
-    --gold-deep: #b88c3e;
-    --gold-ink: #17120a;
-    --gold-soft: rgba(230, 194, 120, 0.15);
-    --shadow: 0 14px 36px rgba(0, 0, 0, 0.54);
-    --cat-landmark: #e8c474;
-    --cat-leisure: #e2a255;
-    --cat-culture: #b097f5;
-    --cat-shopping: #ee8fb2;
-    --cat-business: #68c7b8;
+    --page-bg: #080b11;
+    --glass: rgba(15, 19, 27, 0.90);
+    --glass-strong: rgba(13, 17, 24, 0.96);
+    --surface-2: rgba(24, 30, 41, 0.92);
+    --hairline: rgba(242, 244, 248, 0.10);
+    --border: rgba(230, 194, 120, 0.36);
+    --border-soft: rgba(242, 244, 248, 0.09);
+    --text: #eef1f6;
+    --text-sec: #b5bfd0;
+    --text-muted: #8490a6;
+    --gold: #e0bc74;
+    --gold-deep: #b3893d;
+    --gold-ink: #161108;
+    --gold-soft: rgba(224, 188, 116, 0.14);
+    --user-accent: #56c2d6;
+    --user-accent-soft: rgba(86, 194, 214, 0.16);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.46);
+    --cat-landmark: #e0bc74;
+    --cat-leisure: #d99b52;
+    --cat-culture: #a48ee8;
+    --cat-shopping: #e286a8;
+    --cat-business: #5ec0b2;
   }
 
   body[data-theme="day"] {
-    --page-bg: #dce3ec;
-    --glass: rgba(255, 255, 255, 0.92);
-    --glass-strong: rgba(255, 255, 255, 0.97);
-    --surface-2: rgba(241, 245, 249, 0.94);
-    --border: rgba(180, 132, 42, 0.30);
-    --border-soft: rgba(15, 23, 42, 0.10);
+    --page-bg: #e4e9f0;
+    --glass: rgba(252, 253, 255, 0.93);
+    --glass-strong: rgba(255, 255, 255, 0.98);
+    --surface-2: rgba(242, 245, 249, 0.96);
+    --hairline: rgba(22, 32, 50, 0.10);
+    --border: rgba(168, 120, 34, 0.36);
+    --border-soft: rgba(22, 32, 50, 0.09);
     --text: #162032;
-    --text-muted: #55657d;
-    --gold: #c28d2c;
-    --gold-deep: #966a1c;
+    --text-sec: #3e4e66;
+    --text-muted: #607089;
+    --gold: #b07d22;
+    --gold-deep: #8a5f14;
     --gold-ink: #ffffff;
-    --gold-soft: rgba(194, 141, 44, 0.13);
-    --shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
-    --cat-landmark: #b87a14;
-    --cat-leisure: #c26d18;
-    --cat-culture: #6d48d6;
-    --cat-shopping: #c43b6f;
+    --gold-soft: rgba(176, 125, 34, 0.12);
+    --user-accent: #1d6fb8;
+    --user-accent-soft: rgba(29, 111, 184, 0.12);
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+    --cat-landmark: #a66f12;
+    --cat-leisure: #b56314;
+    --cat-culture: #6340c4;
+    --cat-shopping: #b83768;
     --cat-business: #0f766e;
   }
+
+  .shn-ico {
+    width: 16px; height: 16px; flex: 0 0 16px; display: inline-block;
+    vertical-align: -2px; stroke: currentColor; fill: none;
+    stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .shn-ico.is-sm { width: 14px; height: 14px; flex: 0 0 14px; }
+  .shn-ico.is-filled { fill: currentColor; }
 
   body {
     background: var(--page-bg);
@@ -108,194 +125,276 @@
   body[data-theme="day"] .maplibregl-ctrl-attrib { background: rgba(255,255,255,0.72) !important; color: #475569 !important; }
   body[data-theme="day"] .maplibregl-ctrl-attrib a { color: #966a1c !important; }
 
-  /* ==================== 左上悬浮：城市切换 + 搜索框 + 分类胶囊（精准复刻参考图） ==================== */
+  /* ==================== 左上悬浮：城市切换 + 全球搜索 + 分类筛选（4px 网格与克制发丝边） ==================== */
   .hud-tl {
-    position: absolute; top: 14px; left: 14px; z-index: 20;
+    position: absolute; top: 16px; left: 16px; z-index: 20;
     display: flex; flex-direction: column; gap: 8px;
-    max-width: calc(100% - 28px); pointer-events: none;
+    max-width: calc(100% - 32px); pointer-events: none;
   }
   .search-pill {
     pointer-events: auto;
-    display: flex; align-items: center; gap: 6px;
+    display: flex; align-items: center; gap: 8px;
     background: var(--glass); backdrop-filter: blur(14px);
-    border: 1px solid var(--border); border-radius: 14px;
-    padding: 5px 8px; box-shadow: var(--shadow);
-    width: 318px; max-width: 100%; position: relative;
+    border: 1px solid var(--hairline); border-radius: 12px;
+    padding: 4px 8px; min-height: 40px; box-shadow: var(--shadow);
+    width: 344px; max-width: 100%; position: relative;
+    transition: border-color 0.16s var(--ease);
   }
+  .search-pill:focus-within { border-color: var(--border); }
   .city-trigger {
     appearance: none; border: none; background: transparent; color: var(--text);
-    font-size: 13px; font-weight: 700; padding: 4px 8px 4px 5px;
+    font-size: 13px; font-weight: 500; padding: 4px 8px 4px 4px;
     border-right: 1px solid var(--border-soft); cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: 0 0 auto;
+    transition: color 0.14s var(--ease);
   }
   .city-trigger:hover { color: var(--gold); }
-  .city-trigger svg { width: 15px; height: 15px; color: var(--gold); flex: 0 0 auto; }
+  .city-trigger svg { width: 16px; height: 16px; color: var(--text-muted); flex: 0 0 auto; }
+  .city-trigger:hover svg { color: var(--gold); }
   .search-input-wrap {
-    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px;
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px;
   }
-  .search-input-wrap svg { width: 14px; height: 14px; color: var(--text-muted); flex: 0 0 auto; }
+  .search-input-wrap svg { width: 15px; height: 15px; color: var(--text-muted); flex: 0 0 auto; }
   .search-input {
     width: 100%; border: none; background: transparent; color: var(--text);
-    font-size: 12.5px; font-family: inherit; outline: none; padding: 4px 0;
+    font-size: 13px; font-weight: 400; font-family: inherit; outline: none; padding: 4px 0;
   }
   .search-input::placeholder { color: var(--text-muted); }
   .fav-toggle-btn {
     appearance: none; border: none; background: transparent; color: var(--text-muted);
-    width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
-    display: grid; place-items: center; font-size: 15px; flex: 0 0 auto;
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+    display: grid; place-items: center; flex: 0 0 auto;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), transform 0.12s var(--ease);
   }
   .fav-toggle-btn:hover, .fav-toggle-btn.is-on { color: var(--gold); background: var(--gold-soft); }
+  .fav-toggle-btn:active { transform: scale(0.97); }
 
-  /* 分类筛选胶囊行 */
+  /* 分类筛选行 */
   .cat-bar {
     pointer-events: auto;
     display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
-    overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 28px);
+    overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 32px);
   }
   .cat-bar::-webkit-scrollbar { display: none; }
   .cat-pill {
-    appearance: none; border: 1px solid var(--border-soft);
+    appearance: none; border: 1px solid var(--hairline);
     background: var(--glass); backdrop-filter: blur(12px);
-    color: var(--text); font-size: 12px; font-weight: 600;
-    padding: 5.5px 11px; border-radius: 999px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: 0 0 auto;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22); transition: all 0.15s ease;
+    color: var(--text-sec); font-size: 12px; font-weight: 500;
+    height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: 0 0 auto;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease), transform 0.12s var(--ease);
   }
-  .cat-pill:hover { border-color: var(--gold); }
-  .cat-pill .cat-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .cat-pill:hover { color: var(--text); border-color: var(--border); }
+  .cat-pill:active { transform: scale(0.98); }
+  .cat-pill .cat-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
   .cat-pill.active {
-    background: var(--gold); color: var(--gold-ink); border-color: var(--gold);
+    background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 600;
   }
   .cat-pill.active .cat-dot { background: var(--gold-ink) !important; }
 
-  /* 城市/搜索/收藏悬浮下拉面板 */
+  /* 城市 / 全球搜索 / 收藏悬浮下拉面板 */
   .floating-popover {
     pointer-events: auto; display: none;
     background: var(--glass-strong); backdrop-filter: blur(16px);
-    border: 1px solid var(--border); border-radius: 14px;
-    box-shadow: var(--shadow); width: 356px; max-width: calc(100vw - 28px);
-    max-height: 410px; overflow-y: auto; padding: 10px 12px;
-    flex-direction: column; gap: 10px;
+    border: 1px solid var(--hairline); border-radius: 16px;
+    box-shadow: var(--shadow); width: 376px; max-width: calc(100vw - 32px);
+    max-height: 440px; overflow-y: auto; padding: 12px;
+    flex-direction: column; gap: 12px;
   }
   .floating-popover.is-open { display: flex; }
   .pop-head {
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 11.5px; font-weight: 700; color: var(--gold);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; font-weight: 500; color: var(--text-muted);
   }
-  .pop-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pop-grid { display: flex; flex-wrap: wrap; gap: 6px; }
   .pop-chip {
     appearance: none; border: 1px solid var(--border-soft); background: var(--surface-2);
-    color: var(--text); font-size: 11.5px; font-weight: 600;
-    padding: 4px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+    color: var(--text-sec); font-size: 12px; font-weight: 500;
+    height: 28px; padding: 0 10px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease);
   }
-  .pop-chip:hover, .pop-chip.is-gold { border-color: var(--gold); background: var(--gold-soft); color: var(--gold); }
-  .pop-list { display: flex; flex-direction: column; gap: 5px; }
+  .pop-chip:hover, .pop-chip.is-gold { border-color: var(--border); background: var(--gold-soft); color: var(--gold); }
+  .pop-list { display: flex; flex-direction: column; gap: 6px; }
   .pop-row {
     border: 1px solid var(--border-soft); background: var(--surface-2);
-    border-radius: 9px; padding: 7px 9px; cursor: pointer;
+    border-radius: 8px; padding: 8px 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease);
+  }
+  .pop-row:hover { border-color: var(--border); background: var(--gold-soft); }
+  .pop-row-main { min-width: 0; flex: 1 1 auto; }
+  .pop-row-title { font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pop-row-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pop-row-acts { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .pop-badge {
+    font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 6px;
+    background: var(--gold-soft); color: var(--gold); white-space: nowrap;
+  }
+  .pop-route-btn {
+    appearance: none; border: 1px solid var(--border-soft); background: var(--glass);
+    color: var(--text-sec); font-size: 11.5px; font-weight: 500;
+    height: 26px; padding: 0 8px; border-radius: 6px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    transition: color 0.14s var(--ease), border-color 0.14s var(--ease), background-color 0.14s var(--ease);
+  }
+  .pop-route-btn:hover { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+  .pop-status {
+    font-size: 12px; color: var(--text-muted); padding: 8px 4px;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
-  .pop-row:hover { border-color: var(--gold); background: var(--gold-soft); }
-  .pop-row-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
-  .pop-row-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-  .pop-badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--gold-soft); color: var(--gold); white-space: nowrap; }
 
-  /* ==================== 右上悬浮：曜石鎏金 / 极简白昼 双主题 + 地球仪返回 ==================== */
+  /* ==================== 右上悬浮：曜石鎏金 / 极简白昼 双主题 + 静默辅助工具栏 ==================== */
   .hud-tr {
-    position: absolute; top: 14px; right: 14px; z-index: 26;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+    position: absolute; top: 16px; right: 16px; z-index: 26;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
     pointer-events: none;
   }
   .theme-pill-group {
     pointer-events: auto;
-    display: inline-flex; align-items: center; gap: 3px;
+    display: inline-flex; align-items: center; gap: 4px;
     background: var(--glass); backdrop-filter: blur(14px);
-    border: 1px solid var(--border); border-radius: 12px;
+    border: 1px solid var(--hairline); border-radius: 12px;
     padding: 4px; box-shadow: var(--shadow);
   }
   .theme-btn {
     appearance: none; border: 1px solid transparent; background: transparent;
-    color: var(--text-muted); font-size: 12px; font-weight: 600;
-    padding: 5px 10px; border-radius: 8px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    color: var(--text-muted); font-size: 12px; font-weight: 500;
+    height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease);
   }
   .theme-btn:hover { color: var(--text); }
   .theme-btn.active {
-    background: var(--gold-soft); border-color: var(--gold); color: var(--gold);
+    background: var(--gold-soft); border-color: var(--border); color: var(--gold);
   }
   .mini-util-row {
-    pointer-events: auto; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
+    pointer-events: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
   }
   .util-chip {
-    appearance: none; border: 1px solid var(--border-soft);
+    appearance: none; border: 1px solid var(--hairline);
     background: var(--glass); backdrop-filter: blur(12px);
-    color: var(--text-muted); font-size: 11px; font-weight: 600;
-    padding: 4.5px 9px; border-radius: 9px; cursor: pointer; white-space: nowrap;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+    color: var(--text-muted); font-size: 12px; font-weight: 500;
+    height: 32px; padding: 0 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease), transform 0.12s var(--ease);
   }
-  .util-chip:hover { color: var(--text); border-color: var(--gold); }
-  .util-chip.is-on { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
+  .util-chip:hover { color: var(--text); border-color: var(--border); }
+  .util-chip:active { transform: scale(0.98); }
+  .util-chip.is-on { color: var(--gold); border-color: var(--border); background: var(--gold-soft); }
 
-  /* 顶部居中状态提示条（太空地球仪提示 / 3D 俯瞰全景控制条） */
+  /* 顶部居中状态提示条 */
   .hud-tc {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    z-index: 19; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 19; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
   .stage-banner {
     pointer-events: auto;
     background: var(--glass); backdrop-filter: blur(14px);
-    border: 1px solid var(--border); border-radius: 999px;
-    padding: 5px 13px; font-size: 11.5px; font-weight: 600; color: var(--text);
+    border: 1px solid var(--hairline); border-radius: 10px;
+    padding: 6px 12px; font-size: 12px; font-weight: 500; color: var(--text-sec);
     display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow); font-variant-numeric: tabular-nums;
   }
   .stage-banner.is-hidden { display: none; }
-  .banner-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .banner-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex: 0 0 6px; }
   .banner-btn {
-    appearance: none; border: 1px solid var(--gold); background: var(--gold-soft); color: var(--gold);
-    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; cursor: pointer;
+    appearance: none; border: 1px solid var(--border); background: var(--gold-soft); color: var(--gold);
+    font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 6px; cursor: pointer;
   }
-  .banner-btn.is-solid { background: var(--gold); color: var(--gold-ink); }
+  .banner-btn.is-solid { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
 
-  /* ==================== 地图自定义区域/名城胶囊标志 ==================== */
+  /* ==================== 地图自定义区域/名城胶囊标志（去光晕与悬停缩放） ==================== */
   .shn-marker {
     display: inline-flex; flex-direction: column; align-items: center; cursor: pointer;
     user-select: none; transform: translateY(-4px);
   }
   .shn-marker-pill {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 9px; border-radius: 999px;
-    font-size: 11.5px; font-weight: 700; white-space: nowrap;
-    background: rgba(14, 19, 28, 0.90); color: #f4eee0;
-    border: 1px solid rgba(230, 194, 120, 0.52);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
-    transition: transform 0.14s ease, background 0.14s ease;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 8px;
+    font-size: 12px; font-weight: 500; white-space: nowrap;
+    background: rgba(14, 18, 26, 0.92); color: #eef1f6;
+    border: 1px solid rgba(242, 244, 248, 0.16);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease), color 0.14s var(--ease);
   }
   body[data-theme="day"] .shn-marker-pill {
-    background: rgba(255, 255, 255, 0.95); color: #1c2432;
-    border-color: rgba(194, 141, 44, 0.55); box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16);
+    background: rgba(255, 255, 255, 0.96); color: #162032;
+    border-color: rgba(22, 32, 50, 0.16); box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
   }
-  .shn-marker:hover .shn-marker-pill { transform: scale(1.06); border-color: var(--gold); }
+  .shn-marker:hover .shn-marker-pill { border-color: var(--gold); }
   .shn-marker.is-selected .shn-marker-pill {
-    background: #ecc77a !important; color: #191309 !important; border-color: #fff3d1 !important;
-    box-shadow: 0 0 0 4px rgba(236, 199, 122, 0.28), 0 6px 20px rgba(0, 0, 0, 0.55) !important;
-    transform: scale(1.07);
+    background: var(--gold) !important; color: var(--gold-ink) !important; border-color: var(--gold) !important;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38) !important;
   }
   .shn-marker-tag {
-    font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
-    background: rgba(230, 194, 120, 0.22); color: var(--gold);
+    font-size: 10.5px; font-weight: 500; padding: 1px 6px; border-radius: 4px;
+    background: var(--gold-soft); color: var(--gold);
   }
-  .shn-marker.is-selected .shn-marker-tag { background: rgba(25, 19, 9, 0.16); color: #191309; }
+  .shn-marker.is-selected .shn-marker-tag { background: rgba(22, 17, 8, 0.16); color: var(--gold-ink); }
   .shn-marker-stem {
-    width: 8px; height: 8px; border-radius: 50%; margin-top: 3px;
-    background: #ecc77a; border: 2px solid #ffffff;
-    box-shadow: 0 0 10px rgba(236, 199, 122, 0.85);
+    width: 7px; height: 7px; border-radius: 50%; margin-top: 4px;
+    background: var(--gold); border: 1.5px solid #ffffff;
   }
-  .shn-marker.is-globe-hub .shn-marker-pill { padding: 3px 8px; font-size: 11px; }
-  .shn-marker-tag.is-jump { cursor: pointer; border: 1px solid rgba(230, 194, 120, 0.45); transition: background 0.14s ease, color 0.14s ease; }
-  .shn-marker-tag.is-jump:hover { background: #ecc77a; color: #191309; border-color: #fff3d1; }
+  .shn-marker.is-globe-hub .shn-marker-pill { padding: 4px 8px; font-size: 11.5px; }
+  .shn-marker-tag.is-jump { cursor: pointer; border: 1px solid var(--border); transition: background-color 0.14s var(--ease), color 0.14s var(--ease); }
+  .shn-marker-tag.is-jump:hover { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
 
-  /* ==================== 地球仪 17 座 2.5D 城市细金引线标牌层 ==================== */
+  /* ==================== 玩家实时定位标（唯一动态生命点 · 制图准星 + 单环脉冲） ==================== */
+  @keyframes shnLivePulse {
+    0% { transform: translate(-50%, -50%) scale(0.85); opacity: 0.72; }
+    70% { transform: translate(-50%, -50%) scale(2.45); opacity: 0; }
+    100% { transform: translate(-50%, -50%) scale(2.45); opacity: 0; }
+  }
+  .shn-user-pin {
+    display: inline-flex; flex-direction: column; align-items: center;
+    cursor: pointer; user-select: none; z-index: 30;
+  }
+  .shn-user-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 8px; margin-bottom: 6px;
+    background: var(--glass-strong); color: var(--text);
+    border: 1px solid var(--gold);
+    box-shadow: var(--shadow);
+    font-size: 12px; font-weight: 500; white-space: nowrap;
+    max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease);
+  }
+  .shn-user-pill:hover { border-color: var(--user-accent); }
+  .shn-user-pill-tag {
+    font-size: 10.5px; font-weight: 600; color: var(--gold-ink);
+    background: var(--gold); padding: 1px 6px; border-radius: 4px; flex: 0 0 auto;
+  }
+  .shn-user-pill-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .shn-user-beacon {
+    position: relative; width: 16px; height: 16px;
+  }
+  .shn-user-pulse {
+    position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
+    border-radius: 50%; border: 1.5px solid var(--gold);
+    background: var(--gold-soft);
+    animation: shnLivePulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    pointer-events: none;
+  }
+  .shn-user-core {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--gold); border: 2px solid #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+  body[data-theme="day"] .shn-user-core { background: var(--user-accent); border-color: #ffffff; }
+  body[data-theme="day"] .shn-user-pulse { border-color: var(--user-accent); background: var(--user-accent-soft); }
+  body[data-theme="day"] .shn-user-pill { border-color: var(--user-accent); }
+  body[data-theme="day"] .shn-user-pill-tag { background: var(--user-accent); color: #ffffff; }
+  .shn-user-pin.is-globe .shn-user-pill { padding: 2px 8px; font-size: 11px; margin-bottom: 4px; max-width: 140px; }
+  .shn-user-pin.is-globe .shn-user-pill-tag { display: none; }
+
+  /* ==================== 地球仪 17 座 2.5D 城市细金引线标牌层（收敛发丝边、去重光晕） ==================== */
   #globe-callout-layer {
     position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: hidden;
   }
@@ -305,151 +404,224 @@
   }
   #globe-callout-nodes { position: absolute; inset: 0; pointer-events: none; }
   .gc-dot {
-    pointer-events: auto; position: absolute; width: 8px; height: 8px; border-radius: 50%;
+    pointer-events: auto; position: absolute; width: 7px; height: 7px; border-radius: 50%;
     transform: translate(-50%, -50%); cursor: pointer;
-    background: #f2cf84; border: 1.5px solid #fff8e7;
-    box-shadow: 0 0 0 2.5px rgba(230, 194, 120, 0.28), 0 0 9px rgba(230, 194, 120, 0.82);
-    transition: transform 0.14s ease;
+    background: var(--gold); border: 1.5px solid #fff8e7;
+    transition: background-color 0.14s var(--ease);
   }
-  .gc-dot:hover { transform: translate(-50%, -50%) scale(1.32); }
-  .gc-dot.is-home {
-    width: 10px; height: 10px; background: #ffe299;
-    box-shadow: 0 0 0 4px rgba(236, 199, 122, 0.34), 0 0 14px rgba(236, 199, 122, 0.95);
-  }
+  .gc-dot:hover { background: #fff3d1; }
+  .gc-dot.is-home { width: 9px; height: 9px; background: var(--gold); border: 2px solid #ffffff; }
   .gc-pill {
     pointer-events: auto; position: absolute; transform: translate(-50%, -50%);
     display: inline-flex; align-items: center; gap: 4px;
-    padding: 2px 3px 2px 7.5px; border-radius: 999px; white-space: nowrap;
-    background: rgba(12, 17, 26, 0.88); backdrop-filter: blur(10px);
-    border: 1px solid rgba(230, 194, 120, 0.46);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.50);
-    transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+    padding: 2px 4px 2px 8px; border-radius: 8px; white-space: nowrap;
+    background: rgba(13, 17, 25, 0.90); backdrop-filter: blur(10px);
+    border: 1px solid rgba(242, 244, 248, 0.14);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease);
     z-index: 2;
   }
   body[data-theme="day"] .gc-pill {
-    background: rgba(255, 255, 255, 0.94); border-color: rgba(182, 130, 38, 0.52);
-    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16);
+    background: rgba(255, 255, 255, 0.95); border-color: rgba(22, 32, 50, 0.14);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
   }
-  .gc-pill.is-home {
-    border-color: #ecc77a; z-index: 4;
-    box-shadow: 0 0 0 2px rgba(236, 199, 122, 0.24), 0 5px 16px rgba(0, 0, 0, 0.56);
-  }
-  .gc-pill.is-selected {
-    border-color: #fff2cc; z-index: 6;
-    box-shadow: 0 0 0 3px rgba(236, 199, 122, 0.36), 0 6px 18px rgba(0, 0, 0, 0.62);
-  }
-  .gc-pill:hover { z-index: 9; border-color: #f5d892; transform: translate(-50%, -50%) scale(1.05); }
+  .gc-pill.is-home { border-color: var(--gold); z-index: 4; }
+  .gc-pill.is-selected { border-color: var(--gold); z-index: 6; background: var(--glass-strong); }
+  .gc-pill:hover { z-index: 9; border-color: var(--gold); }
   .gc-name {
-    appearance: none; border: none; background: transparent; padding: 1px 2px;
-    color: #f4eee0; font-size: 11px; font-weight: 700; line-height: 1.2; cursor: pointer;
+    appearance: none; border: none; background: transparent; padding: 2px 2px;
+    color: var(--text); font-size: 11.5px; font-weight: 500; line-height: 1.2; cursor: pointer;
   }
-  body[data-theme="day"] .gc-name { color: #1c2432; }
   .gc-badge {
-    appearance: none; border: 1px solid rgba(230, 194, 120, 0.46);
-    background: rgba(230, 194, 120, 0.18); color: #f0ce84;
-    font-size: 9.5px; font-weight: 700; padding: 1.5px 5.5px; border-radius: 999px;
-    line-height: 1.15; cursor: pointer;
-    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+    appearance: none; border: 1px solid var(--border-soft);
+    background: var(--gold-soft); color: var(--gold);
+    font-size: 10px; font-weight: 500; padding: 2px 6px; border-radius: 5px;
+    line-height: 1.15; cursor: pointer; font-variant-numeric: tabular-nums;
+    transition: background-color 0.14s var(--ease), color 0.14s var(--ease), border-color 0.14s var(--ease);
   }
-  body[data-theme="day"] .gc-badge { background: rgba(182, 130, 38, 0.14); color: #8c6014; border-color: rgba(182, 130, 38, 0.45); }
-  .gc-pill.is-home .gc-badge { background: #e6c278; color: #191309; border-color: #fff2cc; }
-  .gc-badge:hover { background: #ecc77a !important; color: #191309 !important; border-color: #fff3d1 !important; transform: scale(1.06); }
-  body.is-narrow-sim .gc-pill { padding: 1.5px 2.5px 1.5px 5.5px; gap: 3px; }
-  body.is-narrow-sim .gc-name { font-size: 10px; }
-  body.is-narrow-sim .gc-badge { font-size: 8.5px; padding: 1px 4px; }
+  .gc-pill.is-home .gc-badge { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+  .gc-badge:hover { background: var(--gold) !important; color: var(--gold-ink) !important; border-color: var(--gold) !important; }
+  body.is-narrow-sim .gc-pill { padding: 2px 4px 2px 6px; gap: 4px; }
+  body.is-narrow-sim .gc-name { font-size: 10.5px; }
+  body.is-narrow-sim .gc-badge { font-size: 9px; padding: 1px 4px; }
 
-  /* ==================== 左下悬浮地点预览卡 + 可展开特化详情（复刻参考图左下卡） ==================== */
+  /* ==================== 左下悬浮地点预览卡 + 可展开特化详情（4px 网格 + 嵌套圆角） ==================== */
   .preview-card {
-    position: absolute; left: 14px; bottom: 38px; z-index: 22;
-    width: 320px; max-width: calc(100% - 76px);
+    position: absolute; left: 16px; bottom: 40px; z-index: 22;
+    width: 344px; max-width: calc(100% - 80px);
     background: var(--glass-strong); backdrop-filter: blur(16px);
-    border: 1px solid var(--border); border-radius: 16px;
+    border: 1px solid var(--hairline); border-radius: 16px;
     box-shadow: var(--shadow); overflow: hidden;
     display: flex; flex-direction: column;
-    transition: transform 0.2s ease, opacity 0.2s ease;
+    transition: transform 0.2s var(--ease), opacity 0.2s var(--ease);
   }
-  .preview-card.is-hidden { opacity: 0; pointer-events: none; transform: translateY(12px); }
-  .preview-main { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
-  .preview-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .preview-eyebrow { font-size: 10.5px; font-weight: 600; color: var(--gold); display: flex; align-items: center; gap: 5px; }
-  .preview-title { font-family: var(--font-serif); font-size: 18px; font-weight: 700; margin-top: 3px; line-height: 1.25; }
-  .preview-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+  .preview-card.is-hidden { opacity: 0; pointer-events: none; transform: translateY(8px); }
+  .preview-main { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .preview-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .preview-eyebrow { font-size: 11.5px; font-weight: 500; color: var(--gold); display: flex; align-items: center; gap: 6px; }
+  .preview-title { font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin-top: 4px; line-height: 1.25; }
+  .preview-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
   .preview-skyline {
-    width: 96px; height: 58px; flex: 0 0 96px; opacity: 0.92; pointer-events: none;
+    width: 96px; height: 56px; flex: 0 0 96px; opacity: 0.88; pointer-events: none;
   }
   .preview-close {
-    position: absolute; top: 9px; right: 10px; z-index: 12; pointer-events: auto; touch-action: manipulation;
+    position: absolute; top: 12px; right: 12px; z-index: 12; pointer-events: auto; touch-action: manipulation;
     appearance: none; border: none; background: transparent; color: var(--text-muted);
-    font-size: 15px; cursor: pointer; width: 24px; height: 24px; border-radius: 6px;
+    cursor: pointer; width: 28px; height: 28px; border-radius: 8px;
+    display: grid; place-items: center;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease);
   }
   .preview-close:hover { color: var(--text); background: var(--surface-2); }
-  .preview-meta-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .preview-meta-pills { display: flex; flex-wrap: wrap; gap: 6px; }
   .p-pill {
-    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+    font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 6px;
     background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
   .p-pill.is-gold { background: var(--gold-soft); border-color: var(--border); color: var(--gold); }
 
   .preview-actions {
-    display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px;
-    padding: 8px 12px 11px; border-top: 1px solid var(--border-soft);
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 8px 16px 12px; border-top: 1px solid var(--border-soft);
   }
   .p-btn {
-    appearance: none; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text);
-    font-size: 11.5px; font-weight: 600; padding: 6px 9px; border-radius: 9px; cursor: pointer;
-    white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    appearance: none; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text-sec);
+    font-size: 12px; font-weight: 500; height: 32px; padding: 0 10px; border-radius: 8px; cursor: pointer;
+    white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease), transform 0.12s var(--ease);
   }
-  .p-btn:hover { border-color: var(--gold); color: var(--gold); }
-  .p-btn.is-primary { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); font-weight: 700; }
-  .p-btn.is-primary:hover { filter: brightness(1.06); color: var(--gold-ink); }
-  .p-btn.is-fav { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+  .p-btn:hover { border-color: var(--border); color: var(--text); }
+  .p-btn:active { transform: scale(0.98); }
+  .p-btn.is-primary { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); font-weight: 600; flex: 1 1 auto; }
+  .p-btn.is-primary:hover { filter: brightness(1.04); color: var(--gold-ink); }
+  .p-btn.is-fav { border-color: var(--border); color: var(--gold); background: var(--gold-soft); }
 
   /* 可展开的特化详情抽屉 */
   .preview-drawer {
-    display: none; max-height: 290px; overflow-y: auto;
-    padding: 0 13px 12px; border-top: 1px solid var(--border-soft);
+    display: none; max-height: 280px; overflow-y: auto;
+    padding: 0 16px 16px; border-top: 1px solid var(--border-soft);
     flex-direction: column; gap: 8px;
   }
-  .preview-card.is-expanded .preview-drawer { display: flex; padding-top: 10px; }
+  .preview-card.is-expanded .preview-drawer { display: flex; padding-top: 12px; }
   .drawer-sec {
     background: var(--surface-2); border: 1px solid var(--border-soft);
-    border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+    border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
   }
-  .drawer-sec.is-spec { border-color: var(--border); background: linear-gradient(135deg, var(--gold-soft), var(--surface-2)); }
-  .drawer-head { font-size: 11.5px; font-weight: 700; color: var(--gold); display: flex; justify-content: space-between; gap: 6px; }
-  .drawer-txt { font-size: 11.5px; line-height: 1.55; color: var(--text); margin: 0; }
+  .drawer-sec.is-spec { border-color: var(--border); background: var(--surface-2); }
+  .drawer-head { font-size: 12px; font-weight: 500; color: var(--gold); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .drawer-head > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+  .drawer-txt { font-size: 12px; line-height: 1.55; color: var(--text-sec); margin: 0; }
+  .floating-popover::-webkit-scrollbar, .preview-drawer::-webkit-scrollbar, .route-steps-drawer::-webkit-scrollbar { width: 5px; height: 5px; }
+  .floating-popover::-webkit-scrollbar-track, .preview-drawer::-webkit-scrollbar-track, .route-steps-drawer::-webkit-scrollbar-track { background: transparent; }
+  .floating-popover::-webkit-scrollbar-thumb, .preview-drawer::-webkit-scrollbar-thumb, .route-steps-drawer::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  .floating-popover, .preview-drawer, .route-steps-drawer { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
   .drawer-act-btn {
     appearance: none; width: 100%; text-align: left;
-    border: 1px solid var(--border); background: var(--glass); color: var(--text);
-    font-size: 11.5px; font-weight: 600; padding: 6.5px 9px; border-radius: 8px;
-    cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    border: 1px solid var(--border-soft); background: var(--glass); color: var(--text);
+    font-size: 12px; font-weight: 500; padding: 8px 10px; border-radius: 8px;
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease);
   }
-  .drawer-act-btn:hover { border-color: var(--gold); background: var(--gold-soft); }
+  .drawer-act-btn > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-act-btn > span:last-child { flex: 0 0 auto; white-space: nowrap; }
+  .drawer-act-btn:hover { border-color: var(--border); background: var(--gold-soft); }
 
-  /* ==================== 右下缩放控制柱（精准复刻参考图右下 [+][-][⌖]） ==================== */
+  /* ==================== 精炼路线信息卡（#route-card · 与预览卡协同、等宽读数、折叠步骤） ==================== */
+  .route-card {
+    position: absolute; left: 16px; bottom: 40px; z-index: 23;
+    width: 368px; max-width: calc(100% - 80px);
+    background: var(--glass-strong); backdrop-filter: blur(16px);
+    border: 1px solid var(--hairline); border-radius: 16px;
+    box-shadow: var(--shadow); overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: transform 0.2s var(--ease), opacity 0.2s var(--ease);
+  }
+  .route-card.is-hidden { opacity: 0; pointer-events: none; transform: translateY(8px); }
+  .route-head {
+    padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .route-top-row {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  }
+  .route-title-wrap { min-width: 0; flex: 1 1 auto; }
+  .route-eyebrow {
+    font-size: 11.5px; font-weight: 500; color: var(--gold);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .route-title {
+    font-size: 15px; font-weight: 600; color: var(--text); margin-top: 4px; line-height: 1.3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .route-sub {
+    font-size: 12px; color: var(--text-muted); margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .route-metrics {
+    display: flex; align-items: baseline; gap: 16px; padding-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .route-metric-main { font-size: 20px; font-weight: 600; color: var(--gold); line-height: 1.1; }
+  .route-metric-dist { font-size: 13px; font-weight: 500; color: var(--text-sec); }
+  .route-metric-note { font-size: 11.5px; color: var(--text-muted); margin-left: auto; }
+  .route-modes {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 0 16px 12px;
+  }
+  .route-mode-btn {
+    appearance: none; border: 1px solid var(--border-soft); background: var(--surface-2);
+    color: var(--text-sec); font-size: 12px; font-weight: 500;
+    height: 32px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+  }
+  .route-mode-btn:hover { color: var(--text); border-color: var(--border); }
+  .route-mode-btn.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); font-weight: 600; }
+  .route-actions {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px 12px; border-top: 1px solid var(--border-soft);
+  }
+  .route-steps-drawer {
+    display: none; max-height: 210px; overflow-y: auto;
+    padding: 8px 16px 12px; border-top: 1px solid var(--border-soft);
+    flex-direction: column; gap: 6px;
+  }
+  .route-card.is-steps-open .route-steps-drawer { display: flex; }
+  .route-step-row {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 12px; line-height: 1.45; color: var(--text-sec);
+    padding: 4px 0; border-bottom: 1px solid var(--border-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .route-step-row:last-child { border-bottom: none; }
+  .route-step-idx {
+    font-size: 11px; color: var(--text-muted); width: 20px; flex: 0 0 20px;
+    text-align: right; padding-top: 1px;
+  }
+
+  /* ==================== 右下缩放控制柱（[+][-][⌖] · 4px 节奏 + 静默发丝边） ==================== */
   .hud-br {
-    position: absolute; right: 14px; bottom: 38px; z-index: 20;
-    display: flex; flex-direction: column; gap: 6px; align-items: center;
+    position: absolute; right: 16px; bottom: 40px; z-index: 20;
+    display: flex; flex-direction: column; gap: 8px; align-items: center;
   }
   .zoom-stack {
     display: flex; flex-direction: column;
     background: var(--glass); backdrop-filter: blur(14px);
-    border: 1px solid var(--border); border-radius: 12px;
+    border: 1px solid var(--hairline); border-radius: 12px;
     overflow: hidden; box-shadow: var(--shadow);
   }
   .zoom-btn {
     appearance: none; border: none; border-bottom: 1px solid var(--border-soft);
-    background: transparent; color: var(--text); width: 34px; height: 34px;
-    font-size: 15px; font-weight: 700; cursor: pointer; display: grid; place-items: center;
+    background: transparent; color: var(--text-sec); width: 36px; height: 36px;
+    font-size: 16px; font-weight: 500; cursor: pointer; display: grid; place-items: center;
+    transition: color 0.14s var(--ease), background-color 0.14s var(--ease);
   }
   .zoom-btn:last-child { border-bottom: none; }
   .zoom-btn:hover { background: var(--gold-soft); color: var(--gold); }
   .zoom-btn.is-on { color: var(--gold); background: var(--gold-soft); }
   .zoom-lvl {
-    font-size: 10px; font-weight: 700; color: var(--gold);
-    background: var(--glass); border: 1px solid var(--border-soft);
-    border-radius: 6px; padding: 2px 6px; font-variant-numeric: tabular-nums;
+    font-size: 11px; font-weight: 500; color: var(--text-muted);
+    background: var(--glass); border: 1px solid var(--hairline);
+    border-radius: 6px; padding: 2px 8px; font-variant-numeric: tabular-nums;
   }
 
   /* ==================== 全视口沉浸全景 / Nano Banana 3 2.5D 昼夜实景层 ==================== */
@@ -889,10 +1061,10 @@
     .hud-tr .theme-pill-group { flex: 1 1 auto; justify-content: center; }
     .hud-tr .mini-util-row { justify-content: flex-start; }
     .hud-tr .exit-fs-btn { display: none !important; }
-    .preview-card {
-      left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    .preview-card, .route-card {
+      left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       width: auto; max-width: none; max-height: 58dvh; overflow-y: auto; overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch; border-radius: 18px 18px 15px 15px; z-index: 24;
+      -webkit-overflow-scrolling: touch; border-radius: 16px; z-index: 24;
     }
     .preview-card::before {
       content: ""; display: block; flex: 0 0 auto; width: 38px; height: 4px; margin: 7px auto 0;
@@ -985,15 +1157,23 @@
             <span id="active-city-label">地球仪</span>
           </button>
           <div class="search-input-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-            <input type="search" class="search-input" id="global-search" placeholder="搜索全球地标、城市、商圈..." autocomplete="off" />
+            <svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+            <input type="search" class="search-input" id="global-search" placeholder="搜地点、商圈或路线" autocomplete="off" />
           </div>
-          <button type="button" class="fav-toggle-btn" id="btn-fav-menu" title="收藏夹">☆</button>
+          <button type="button" class="fav-toggle-btn" id="btn-fav-menu" title="收藏夹" aria-label="收藏夹">
+            <svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
         </div>
         <div class="mob-top-btns" role="group" aria-label="移动端快捷操作">
-          <button type="button" class="mob-icon-btn" id="btn-mob-imggen" aria-label="生图配置" title="生图配置">🎨</button>
-          <button type="button" class="mob-icon-btn" id="btn-mob-layers" aria-label="展开地图设置" aria-expanded="false" title="地图设置">⚙</button>
-          <button type="button" class="mob-icon-btn" id="btn-mob-exit" aria-label="退出全屏地图" title="退出全屏地图">✕</button>
+          <button type="button" class="mob-icon-btn" id="btn-mob-imggen" aria-label="生图配置" title="生图配置">
+            <svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+          </button>
+          <button type="button" class="mob-icon-btn" id="btn-mob-layers" aria-label="展开地图设置" aria-expanded="false" title="地图设置">
+            <svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+          </button>
+          <button type="button" class="mob-icon-btn" id="btn-mob-exit" aria-label="退出全屏地图" title="退出全屏地图">
+            <svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </div>
 
@@ -1021,38 +1201,41 @@
 
     <!-- 右上：曜石鎏金 / 极简白昼 双主题 + 辅助快捷 -->
     <div class="hud-tr">
-      <div style="display:flex;align-items:center;gap:6px;pointer-events:auto;">
+      <div style="display:flex;align-items:center;gap:8px;pointer-events:auto;">
         <div class="theme-pill-group" role="group" aria-label="地图主题切换">
-          <button type="button" class="theme-btn active" data-theme-set="obsidian">☾ 曜石鎏金</button>
-          <button type="button" class="theme-btn" data-theme-set="day">☀ 极简白昼</button>
+          <button type="button" class="theme-btn active" data-theme-set="obsidian"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>曜石鎏金</span></button>
+          <button type="button" class="theme-btn" data-theme-set="day"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-17.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg><span>极简白昼</span></button>
         </div>
-        <button type="button" class="exit-fs-btn" id="btn-exit-fullscreen" style="display:none;" title="退出全屏地图返回酒馆（快捷键 ESC）">✕ 退出全屏</button>
+        <button type="button" class="exit-fs-btn" id="btn-exit-fullscreen" style="display:none;" title="退出全屏地图返回酒馆（快捷键 ESC）"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>退出全屏</span></button>
       </div>
       <div class="mini-util-row">
-        <button type="button" class="util-chip is-on" id="btn-to-globe">🌍 地球仪</button>
-        <button type="button" class="util-chip is-on" id="btn-pure-zh" title="开启后隐藏无中文译名的英文/外文杂标">中 纯中文</button>
-        <button type="button" class="util-chip" id="btn-sat-lock">🛰 卫星底图</button>
-        <button type="button" class="util-chip" id="btn-amap-fallback" title="国内直连 OpenFreeMap 较慢时开启高德中文路网兜底">📡 国内兜底</button>
-        <button type="button" class="util-chip" id="btn-imggen-cfg" title="配置 Banana 或智绘姬 2.5D 生图通道">🎨 生图配置</button>
+        <button type="button" class="util-chip is-on" id="btn-to-globe"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>地球仪</span></button>
+        <button type="button" class="util-chip is-on" id="btn-pure-zh" title="开启后隐藏无中文译名的英文/外文杂标"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6m-7 0 6-6 2-3M2 5h12M7 2h1m14 20-5-10-5 10m2-4h6"/></svg><span>纯中文</span></button>
+        <button type="button" class="util-chip" id="btn-sat-lock"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 7 4 4m-9 1 4 4M4 11l3-3 6 6-3 3-6-6Zm10-7 3-3 4 4-3 3-4-4ZM2 22a6 6 0 0 1 6-6"/></svg><span>卫星底图</span></button>
+        <button type="button" class="util-chip" id="btn-amap-fallback" title="国内直连 OpenFreeMap 较慢时开启高德中文路网兜底"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9m14.2 0c3.9 3.9 3.9 10.3 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4m8.4 0a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="1.5"/></svg><span>国内兜底</span></button>
+        <button type="button" class="util-chip" id="btn-imggen-cfg" title="配置 Banana 或智绘姬 2.5D 生图通道"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span>生图配置</span></button>
         <button type="button" class="util-chip" id="btn-narrow">宽屏</button>
       </div>
     </div>
 
-    <!-- 左下：地点预览与都市特化浮卡（复刻参考图左下卡） -->
+    <!-- 左下：地点预览与实时位置详情卡 -->
     <section class="preview-card is-hidden" id="preview-card" aria-label="地点预览与特化详情">
-      <button type="button" class="preview-close" id="btn-close-preview" aria-label="关闭预览">×</button>
+      <button type="button" class="preview-close" id="btn-close-preview" aria-label="关闭预览"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       <div class="preview-main" id="preview-main"></div>
       <div class="preview-actions" id="preview-actions"></div>
       <div class="preview-drawer" id="preview-drawer"></div>
     </section>
 
-    <!-- 右下：极简缩放 / 定位栈（复刻参考图右下 [+][-][⌖]） -->
+    <!-- 左下：精炼线路规划信息卡 -->
+    <section class="route-card is-hidden" id="route-card" aria-label="路线规划与途经步骤"></section>
+
+    <!-- 右下：缩放与实时定位控制栈 -->
     <div class="hud-br">
-      <div class="zoom-lvl" id="zoom-lvl">Z1.7</div>
+      <div class="zoom-lvl" id="zoom-lvl">Z12.8</div>
       <div class="zoom-stack">
-        <button type="button" class="zoom-btn" id="btn-zoom-in" aria-label="放大">+</button>
-        <button type="button" class="zoom-btn" id="btn-zoom-out" aria-label="缩小">−</button>
-        <button type="button" class="zoom-btn" id="btn-locate-home" title="回到上海外滩">⌖</button>
+        <button type="button" class="zoom-btn" id="btn-zoom-in" aria-label="放大"><svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="zoom-btn" id="btn-zoom-out" aria-label="缩小"><svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button type="button" class="zoom-btn" id="btn-locate-home" title="回到当前位置" aria-label="回到当前位置"><svg class="shn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
       </div>
     </div>
 
@@ -1061,12 +1244,12 @@
       <div class="pano-topbar">
         <div class="pano-crumb" id="pano-crumb"></div>
         <div class="pano-top-actions" id="pano-top-actions">
-          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-gen-night" title="基于当前日图生成像素锁位夜图">🌙 生成夜图</button>
-          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-regen" title="按提示词重新生成日图">🔄 重绘</button>
-          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-del-custom" title="删除这张自绘 2.5D 图">🗑 删自绘图</button>
+          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-gen-night" title="基于当前日图生成像素锁位夜图"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>生成夜图</span></button>
+          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-regen" title="按提示词重新生成日图"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg><span>重绘</span></button>
+          <button type="button" class="pano-tool-btn is-hidden" id="btn-pano-del-custom" title="删除这张自绘 2.5D 图"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 4v8m4-8v8m4-8v8M5 6l1 14h12l1-14"/></svg><span>删自绘图</span></button>
           <button type="button" class="pano-tool-btn active" id="btn-pano-sharp" aria-pressed="true" title="放大后增强建筑与线条边缘">锐化</button>
-          <button type="button" class="pano-tool-btn" id="btn-pano-cfg" aria-label="生图配置" title="生图配置">🎨</button>
-          <button type="button" class="pano-close-btn" id="btn-close-pano">✕ 返回地图</button>
+          <button type="button" class="pano-tool-btn" id="btn-pano-cfg" aria-label="生图配置" title="生图配置"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></button>
+          <button type="button" class="pano-close-btn" id="btn-close-pano"><svg class="shn-ico is-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>返回地图</span></button>
         </div>
       </div>
       <div class="pano-stage" id="pano-stage">
@@ -1102,9 +1285,9 @@
             <span class="imggen-effective" id="imggen-effective-channel">当前生效：读取中…</span>
           </div>
           <div class="imggen-tabs" role="tablist" aria-label="选择生图与文本编词配置页签">
-            <button type="button" class="imggen-tab active" id="tab-imggen-banana" data-imggen-tab="banana" role="tab" aria-selected="true">🍌 Banana 生图</button>
-            <button type="button" class="imggen-tab" id="tab-imggen-zhihuiji" data-imggen-tab="zhihuiji" role="tab" aria-selected="false">🎨 智绘姬</button>
-            <button type="button" class="imggen-tab" id="tab-imggen-text" data-imggen-tab="textModel" role="tab" aria-selected="false">🧠 文本模型</button>
+            <button type="button" class="imggen-tab active" id="tab-imggen-banana" data-imggen-tab="banana" role="tab" aria-selected="true">Banana 生图</button>
+            <button type="button" class="imggen-tab" id="tab-imggen-zhihuiji" data-imggen-tab="zhihuiji" role="tab" aria-selected="false">智绘姬</button>
+            <button type="button" class="imggen-tab" id="tab-imggen-text" data-imggen-tab="textModel" role="tab" aria-selected="false">文本模型</button>
           </div>
         </div>
         <div class="imggen-body">
@@ -1141,7 +1324,7 @@
               </div>
               <div class="cfg-key-row">
                 <input class="cfg-input" id="cfg-banana-model" type="text" placeholder="可手动填写，或点右侧拉取模型" autocomplete="off" spellcheck="false" />
-                <button type="button" class="cfg-inline-btn" id="btn-fetch-banana-models">🔄 拉取模型</button>
+                <button type="button" class="cfg-inline-btn" id="btn-fetch-banana-models">拉取模型</button>
               </div>
               <div class="cfg-model-picker is-hidden" id="banana-model-picker">
                 <input class="cfg-input cfg-filter-input" id="cfg-banana-model-filter" type="text" placeholder="输入关键词筛选已拉取模型（如 banana / image / flux）…" autocomplete="off" spellcheck="false" />
@@ -1221,7 +1404,7 @@
               <span>出图前自动先由文本模型联网搜索并编写提示词（推荐保持开启）</span>
             </label>
             <div class="cfg-sub-bar">
-              <button type="button" class="cfg-inline-btn" id="btn-text-copy-banana">📋 复用 Banana 的地址与 Key</button>
+              <button type="button" class="cfg-inline-btn" id="btn-text-copy-banana">复用 Banana 的地址与 Key</button>
             </div>
             <div class="cfg-row">
               <div class="cfg-field">
@@ -1254,7 +1437,7 @@
               </div>
               <div class="cfg-key-row">
                 <input class="cfg-input" id="cfg-text-model" type="text" placeholder="请拉取或填写文本模型（如 gemini-2.5-flash）" autocomplete="off" spellcheck="false" />
-                <button type="button" class="cfg-inline-btn" id="btn-fetch-text-models">🔄 拉取模型</button>
+                <button type="button" class="cfg-inline-btn" id="btn-fetch-text-models">拉取模型</button>
               </div>
               <div class="cfg-model-picker is-hidden" id="text-model-picker">
                 <input class="cfg-input cfg-filter-input" id="cfg-text-model-filter" type="text" placeholder="输入关键词筛选文本模型（如 gemini / gpt / deepseek / sonar）…" autocomplete="off" spellcheck="false" />
@@ -1288,9 +1471,9 @@
         </div>
         <div class="imggen-foot">
           <div class="imggen-status" id="imggen-test-msg" role="status" aria-live="polite"></div>
-          <button type="button" class="imggen-action" id="btn-imggen-test">🧪 测试连通</button>
-          <button type="button" class="imggen-action is-primary" id="btn-imggen-save">💾 保存配置</button>
-          <button type="button" class="imggen-action" id="btn-imggen-close">✕ 关闭</button>
+          <button type="button" class="imggen-action" id="btn-imggen-test">测试连通</button>
+          <button type="button" class="imggen-action is-primary" id="btn-imggen-save">保存配置</button>
+          <button type="button" class="imggen-action" id="btn-imggen-close">关闭</button>
         </div>
       </div>
     </div>
@@ -1375,6 +1558,7 @@
     'data/world_atlas_data.js',
     'data/modern_4level_data.js',
     'data/global_25d_scenes.js',
+    'data/cn_global_geo_index.js',
     'data/image_gen_bridge.js',
     'data/obsidian_vector_styles.js'
   ];
@@ -1399,9 +1583,35 @@ function bootApp() {
   var WORLD = window.__SHN_WORLD_ATLAS_DATA__;
   var DATA_25D = window.__SHN_MODERN_4LEVEL_DATA__;
   var GLOBAL_25D = window.__SHN_GLOBAL_25D__;
+  var GEO = window.__SHN_GEO_INDEX__ || null;
   var STYLES = window.__SHN_OBSIDIAN_STYLES__;
   var IMG_GEN = window.__SHN_EARTH_IMG_GEN__ || null;
   if (!WORLD || !DATA_25D || !GLOBAL_25D || !STYLES || !window.maplibregl) return;
+
+  var ICO_PATHS = {
+    pin: '<path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/>',
+    crosshair: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    starFill: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"/>',
+    route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
+    car: '<path d="M5 17h14M6 17v2M18 17v2M4 13l1.5-5A2 2 0 0 1 7.4 6.5h9.2a2 2 0 0 1 1.9 1.5L20 13v4H4v-4Z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/>',
+    walk: '<circle cx="12" cy="4.5" r="1.8"/><path d="M9.5 21 11 14l-2-2.5 1.8-3.2a1.8 1.8 0 0 1 2.4-.6l2.3 1.5 2 1.2M13.5 14.5 16 21M7 13l2-1.5"/>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/>',
+    building: '<path d="M6 22V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v18M2 22h20M10 7h.01M14 7h.01M10 11h.01M14 11h.01M10 15h.01M14 15h.01"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    chevDown: '<path d="m6 9 6 6 6-6"/>',
+    chevUp: '<path d="m18 15-6-6-6 6"/>',
+    arrowRight: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>'
+  };
+  function icoSvg(name, extraCls) {
+    var d = ICO_PATHS[name] || '';
+    if (!d) return '';
+    return '<svg class="shn-ico' + (extraCls ? (' ' + extraCls) : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+  }
 
   function get25dTarget(p) {
     return GLOBAL_25D.resolve25dForPlace(p);
@@ -1431,7 +1641,7 @@ function bootApp() {
 
   var PLAYER_POS = { lon: 121.4882, lat: 31.2378 };
 
-  // 嵌入酒馆模式：顶层「✕ 退出全屏」已在启动早期完成显示与三路兜底绑定，此处仅做防漏复核
+  // 嵌入酒馆模式：顶层「退出全屏」已在启动早期完成显示与三路兜底绑定，此处仅做防漏复核
   var btnExitFs = document.getElementById('btn-exit-fullscreen');
   if (window.__SHN_EARTH_EMBED__) {
     if (btnExitFs) btnExitFs.style.display = 'inline-flex';
@@ -1439,10 +1649,245 @@ function bootApp() {
     if (btnNarrowTmp) btnNarrowTmp.style.display = 'none';
   }
 
-  // ==================== SC[1] 实时存档只读聚合引擎（当前位置 / 名下资产 / 熟人所在） ====================
+  // ==================== SC[1] 实时存档定位 + 混合二级地理编码 + 资产/熟人聚合 ====================
+  var CHAT_ANCHOR_PREFIX = 'shn_earth_chat_anchor_v1:';
+  var GEO_CACHE_KEY = 'shn_earth_geocode_cache_v1';
+  var GEO_CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
+  var DEFAULT_LIVE_POS = (GEO && GEO.DEFAULT_PROVISIONAL)
+    ? Object.assign({}, GEO.DEFAULT_PROVISIONAL)
+    : {
+        lon: 121.4844, lat: 31.2317, zoom: 12.8, radiusKm: 1.5,
+        granularity: 'provisional', source: 'provisional_default',
+        cityId: 'shanghai', placeId: 'spot_bund', cityName: '上海',
+        districtName: '黄浦区', displayLabel: '上海·黄浦区（暂定）',
+        rawText: '', indoorScene: '', needsGeocode: false, geocodeQuery: ''
+      };
+
+  var state = {
+    theme: 'obsidian',     // 'obsidian' | 'day'
+    pureZh: true,          // 默认纯中文模式，彻底过滤英文/拼音杂标
+    satProvider: 'esri',   // 'esri' | 'amap' | 'google'
+    satFailCount: 0,
+    vecFailCount: 0,
+    diagMsg: '',
+    useAmapRoads: false,
+    liveLocText: '',
+    liveLocKey: '',
+    liveChatId: '',
+    liveRecentLocations: [],
+    liveResolved: Object.assign({}, DEFAULT_LIVE_POS),
+    livePlayerCityId: DEFAULT_LIVE_POS.cityId,
+    livePlayerPlaceId: DEFAULT_LIVE_POS.placeId,
+    liveActiveCompanions: [],
+    liveAssetsByCity: {},
+    liveNpcsByCity: {},
+    liveAllAssetsCount: 0,
+    liveAllNpcsCount: 0,
+    lastOpenSeq: -1,
+    lastFocusedLiveKey: '',
+    userDraggedSinceLiveFocus: false,
+    hasReceivedHostSync: false,
+    onlineSearchQuery: '',
+    onlineSearchLoading: false,
+    onlineSearchError: '',
+    onlineSearchResults: [],
+    route: null,           // { dest, mode, coords, distanceMeters, durationSec, steps, sourceLabel, note, stepsOpen }
+    routeLoading: false,
+    routeError: '',
+    category: 'all',       // 'all' | 'landmark' | 'leisure' | 'culture' | 'shopping' | 'business'
+    forceSatellite: false,
+    narrow: false,
+    selectedPlace: null,   // curated place object OR synthetic native/search/live-user object
+    expandedDetail: false,
+    popoverMode: null,     // null | 'city' | 'search' | 'fav'
+    favorites: ['spot_bund', 'spot_lujiazui', 'jp_tyo_ginza', 'fr_par_vendome'],
+    hour: 21.5,
+    panoOpen: false,
+    panoMode: 'L4',
+    panoScopeId: 'bund',
+    panoPoiId: 'bund_rooftop_club',
+    panoSplit: false,
+    panoSplitPct: 50,
+    panoCam: { x: 0, y: 0, scale: 1, minScale: 0.25, maxScale: 3.4 },
+    panoSharp: true,
+    panoCommitted: false,
+    panoLayoutScale: 1,
+    panoPlace: null,
+    panoCustom: null,
+    slotPrompts: {},
+    slotResearched: {},
+    slotBusy: false,
+    slotOpenToken: 0
+  };
+
+  function readChatAnchor(chatId) {
+    if (!chatId) return null;
+    try {
+      var raw = localStorage.getItem(CHAT_ANCHOR_PREFIX + String(chatId));
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (obj && isFinite(obj.lon) && isFinite(obj.lat)) return obj;
+    } catch (_e) {}
+    return null;
+  }
+
+  function writeChatAnchor(chatId, res) {
+    if (!chatId || !res || !isFinite(res.lon) || !isFinite(res.lat)) return;
+    if (res.source !== 'curated_place' && res.source !== 'offline_district' && res.source !== 'offline_city' && res.source !== 'online_geocode') return;
+    try {
+      localStorage.setItem(CHAT_ANCHOR_PREFIX + String(chatId), JSON.stringify({
+        lon: res.lon, lat: res.lat, zoom: res.zoom, radiusKm: res.radiusKm,
+        cityId: res.cityId || null, placeId: res.placeId || null,
+        cityName: res.cityName || '', districtName: res.districtName || '',
+        displayLabel: res.displayLabel || '', rawText: res.rawText || '',
+        updatedAt: Date.now()
+      }));
+    } catch (_e) {}
+  }
+
+  function readGeoCache(query) {
+    var key = String(query || '').trim().toLowerCase();
+    if (!key) return null;
+    try {
+      var bag = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}');
+      var hit = bag && bag[key];
+      if (!hit || !hit.ts || (Date.now() - hit.ts) > GEO_CACHE_TTL_MS) return null;
+      return hit.data || null;
+    } catch (_e) { return null; }
+  }
+
+  function writeGeoCache(query, data) {
+    var key = String(query || '').trim().toLowerCase();
+    if (!key || !data) return;
+    try {
+      var bag = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}');
+      if (!bag || typeof bag !== 'object') bag = {};
+      bag[key] = { ts: Date.now(), data: data };
+      var keys = Object.keys(bag);
+      if (keys.length > 120) {
+        keys.sort(function (a, b) { return ((bag[a] && bag[a].ts) || 0) - ((bag[b] && bag[b].ts) || 0); });
+        keys.slice(0, keys.length - 100).forEach(function (k) { delete bag[k]; });
+      }
+      localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(bag));
+    } catch (_e) {}
+  }
+
+  function inferGeocodeGranularity(rawType, rawClass) {
+    var t = String(rawType || '').toLowerCase();
+    var c = String(rawClass || '').toLowerCase();
+    if (/^(city|state|province|country|region)$/.test(t)) return 'city';
+    if (/^(suburb|city_district|borough|district|county|town|quarter|neighbourhood)$/.test(t)) return 'district';
+    if (/^(commercial|retail|industrial|university|college|airport|station|park|attraction|museum|hotel|building|mall|plaza)$/.test(t) || /^(amenity|tourism|shop|leisure|building|aeroway|railway)$/.test(c)) {
+      return 'landmark';
+    }
+    return 'district';
+  }
+
+  function fetchWithTimeout(url, timeoutMs, externalSignal) {
+    var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ac ? setTimeout(function () { try { ac.abort(); } catch (_e) {} }, timeoutMs || 6500) : 0;
+    function onExtAbort() { if (ac) try { ac.abort(); } catch (_e) {} }
+    if (externalSignal && ac) {
+      if (externalSignal.aborted) { clearTimeout(tm); return Promise.reject(new Error('aborted')); }
+      externalSignal.addEventListener('abort', onExtAbort, { once: true });
+    }
+    return fetch(url, { mode: 'cors', headers: { 'Accept': 'application/json' }, signal: ac ? ac.signal : undefined })
+      .then(function (r) {
+        clearTimeout(tm);
+        if (externalSignal) externalSignal.removeEventListener('abort', onExtAbort);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }, function (err) {
+        clearTimeout(tm);
+        if (externalSignal) externalSignal.removeEventListener('abort', onExtAbort);
+        throw err;
+      });
+  }
+
+  async function fetchPublicGeocodeList(query, limit, signal) {
+    var q = String(query || '').trim();
+    if (q.length < 2) return [];
+    var maxN = limit || 6;
+    // 1) Nominatim 中文优先
+    try {
+      var nomUrl = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=zh-CN&limit=' + maxN + '&q=' + encodeURIComponent(q);
+      var rows = await fetchWithTimeout(nomUrl, 6500, signal);
+      if (Array.isArray(rows) && rows.length) {
+        return rows.map(function (r, idx) {
+          var lon = Number(r.lon), lat = Number(r.lat);
+          var addr = r.address || {};
+          var cityName = addr.city || addr.town || addr.municipality || addr.state || '';
+          var distName = addr.city_district || addr.district || addr.suburb || addr.county || addr.borough || '';
+          var primary = String(r.name || (r.display_name || '').split(',')[0] || q).trim();
+          var subParts = [addr.country, cityName, distName].filter(function (v, i, arr) { return v && v !== primary && arr.indexOf(v) === i; });
+          var gran = inferGeocodeGranularity(r.addresstype || r.type, r.class);
+          var zVal = GEO ? GEO.zoomForGranularity(gran) : (gran === 'landmark' ? 13.8 : gran === 'city' ? 11.8 : 12.8);
+          var rKm = GEO ? GEO.radiusForGranularity(gran) : 1.2;
+          return {
+            kind: 'online',
+            id: 'nom_' + (r.place_id || idx) + '_' + lon.toFixed(4),
+            name: primary,
+            sub: subParts.join(' · ') || String(r.display_name || '').slice(0, 44),
+            displayName: String(r.display_name || primary),
+            lon: lon,
+            lat: lat,
+            granularity: gran,
+            zoom: zVal,
+            radiusKm: rKm,
+            cityName: cityName,
+            districtName: distName,
+            source: 'online_geocode'
+          };
+        }).filter(function (x) { return isFinite(x.lon) && isFinite(x.lat); });
+      }
+    } catch (e1) {
+      if (signal && signal.aborted) throw e1;
+    }
+    // 2) Photon 备用源
+    try {
+      var phUrl = 'https://photon.komoot.io/api/?limit=' + maxN + '&q=' + encodeURIComponent(q);
+      var data = await fetchWithTimeout(phUrl, 6500, signal);
+      var feats = (data && Array.isArray(data.features)) ? data.features : [];
+      return feats.map(function (f, idx) {
+        var c = (f.geometry && Array.isArray(f.geometry.coordinates)) ? f.geometry.coordinates : [];
+        var p = f.properties || {};
+        var lon = Number(c[0]), lat = Number(c[1]);
+        var primary = String(p.name || p.city || p.district || q).trim();
+        var subParts = [p.country, p.state, p.city, p.district].filter(function (v, i, arr) { return v && v !== primary && arr.indexOf(v) === i; });
+        var gran = inferGeocodeGranularity(p.type || p.osm_value, p.osm_key);
+        var zVal = GEO ? GEO.zoomForGranularity(gran) : (gran === 'landmark' ? 13.8 : gran === 'city' ? 11.8 : 12.8);
+        var rKm = GEO ? GEO.radiusForGranularity(gran) : 1.2;
+        return {
+          kind: 'online',
+          id: 'ph_' + (p.osm_id || idx) + '_' + lon.toFixed(4),
+          name: primary,
+          sub: subParts.join(' · ') || '全球在线地点',
+          displayName: [primary].concat(subParts).join(', '),
+          lon: lon,
+          lat: lat,
+          granularity: gran,
+          zoom: zVal,
+          radiusKm: rKm,
+          cityName: p.city || p.state || '',
+          districtName: p.district || '',
+          source: 'online_geocode'
+        };
+      }).filter(function (x) { return isFinite(x.lon) && isFinite(x.lat); });
+    } catch (e2) {
+      if (signal && signal.aborted) throw e2;
+      return [];
+    }
+  }
+
   function matchCityAndPlace(rawText) {
     var txt = String(rawText || '').trim();
     if (!txt || /^(未知|暂无|无|--|—|探测中)/.test(txt)) return null;
+    if (GEO && typeof GEO.resolveLocationOffline === 'function') {
+      var r = GEO.resolveLocationOffline(txt, { places: PLACES, cities: CITIES });
+      if (r && r.source !== 'provisional_default') {
+        return { cityId: r.cityId, placeId: r.placeId, lon: r.lon, lat: r.lat, cityName: r.cityName, districtName: r.districtName };
+      }
+    }
     var bestPlace = null, bestScore = 0;
     PLACES.forEach(function (p) {
       var cityObj = CITIES[p.cityId];
@@ -1456,7 +1901,6 @@ function bootApp() {
       }
     });
     if (bestPlace) return { cityId: bestPlace.cityId, placeId: bestPlace.id, lon: bestPlace.lon, lat: bestPlace.lat };
-    // 兜底按城市名匹配
     var cityIds = Object.keys(CITIES);
     for (var i = 0; i < cityIds.length; i++) {
       var c = CITIES[cityIds[i]];
@@ -1476,29 +1920,110 @@ function bootApp() {
     return Math.round(n) + ' 元';
   }
 
+  function focusOnLiveUser(opts) {
+    opts = opts || {};
+    if (typeof map === 'undefined' || !map) return;
+    var res = state.liveResolved || DEFAULT_LIVE_POS;
+    var z = Math.max(11.6, Math.min(15.2, Number(res.zoom) || 12.8));
+    state.userDraggedSinceLiveFocus = false;
+    state.lastFocusedLiveKey = state.liveLocKey || (res.displayLabel + '@' + res.lon.toFixed(4) + ',' + res.lat.toFixed(4));
+    if (opts.instant) {
+      map.jumpTo({ center: [res.lon, res.lat], zoom: z, pitch: 0, bearing: 0 });
+    } else {
+      map.flyTo({ center: [res.lon, res.lat], zoom: z, pitch: 0, bearing: 0, duration: 900, essential: true });
+    }
+  }
+
+  var liveGeocodeSeq = 0;
+  async function refineLiveLocationWithGeocode(baseRes, locKey, shouldRecenter) {
+    if (!baseRes || !baseRes.needsGeocode || !baseRes.geocodeQuery) return;
+    var query = String(baseRes.geocodeQuery).trim();
+    if (query.length < 2) return;
+    var seq = ++liveGeocodeSeq;
+    var hit = readGeoCache(query);
+    if (!hit) {
+      var list = await fetchPublicGeocodeList(query, 3);
+      for (var i = 0; i < list.length; i++) {
+        var cand = list[i];
+        var ok = !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(cand.lon, cand.lat, baseRes);
+        if (ok) { hit = cand; break; }
+      }
+      if (hit) writeGeoCache(query, hit);
+    }
+    if (!hit || seq !== liveGeocodeSeq || locKey !== state.liveLocKey) return;
+    var okFinal = !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(hit.lon, hit.lat, baseRes);
+    if (!okFinal) return;
+
+    var refinedZoom = Math.max(baseRes.zoom || 12.8, hit.zoom || 13.4);
+    var refined = Object.assign({}, baseRes, {
+      lon: hit.lon,
+      lat: hit.lat,
+      zoom: Math.min(14.4, refinedZoom),
+      radiusKm: hit.radiusKm || 0.85,
+      granularity: hit.granularity || baseRes.granularity,
+      source: 'online_geocode',
+      cityName: hit.cityName || baseRes.cityName,
+      districtName: hit.districtName || baseRes.districtName,
+      needsGeocode: false
+    });
+    state.liveResolved = refined;
+    PLAYER_POS.lon = refined.lon;
+    PLAYER_POS.lat = refined.lat;
+    writeChatAnchor(state.liveChatId, refined);
+    if (typeof refreshLiveUserMarker === 'function') refreshLiveUserMarker();
+    if (typeof updateLiveUserRing === 'function') updateLiveUserRing();
+    if (shouldRecenter && !state.userDraggedSinceLiveFocus) {
+      focusOnLiveUser({ instant: false });
+    }
+    if (state.selectedPlace && state.selectedPlace.isLiveUser) {
+      openLiveUserCard(true);
+    }
+  }
+
   function ingestHostSync(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.theme && (msg.theme === 'day' || msg.theme === 'obsidian') && msg.theme !== state.theme) {
       state.theme = msg.theme;
-      applyThemeAndLayers(true);
+      if (typeof applyThemeAndLayers === 'function') applyThemeAndLayers(true);
     }
     var stat = (msg.stat && typeof msg.stat === 'object') ? msg.stat : null;
     var user = (stat && stat.user && typeof stat.user === 'object') ? stat.user : {};
     var locText = String(msg.locText || user.位置 || user.location || '').trim();
-    state.liveLocText = locText;
+    var recentLocations = Array.isArray(msg.recentLocations) ? msg.recentLocations : state.liveRecentLocations;
+    var chatId = msg.chatId != null ? String(msg.chatId) : state.liveChatId;
+    var reason = String(msg.reason || 'open');
+    var openSeq = typeof msg.openSeq === 'number' ? msg.openSeq : state.lastOpenSeq;
 
-    var locMatch = matchCityAndPlace(locText);
-    state.livePlayerCityId = locMatch ? locMatch.cityId : null;
-    state.livePlayerPlaceId = locMatch ? locMatch.placeId : null;
-    if (locMatch) {
-      PLAYER_POS.lon = locMatch.lon;
-      PLAYER_POS.lat = locMatch.lat;
-    }
+    var prevLocKey = state.liveLocKey;
+    state.liveLocText = locText;
+    state.liveRecentLocations = recentLocations;
+    state.liveChatId = chatId;
+
+    var ownAssets = (user.名下资产 && typeof user.名下资产 === 'object') ? user.名下资产 : {};
+    var chatAnchor = readChatAnchor(chatId);
+    var resolved = (GEO && typeof GEO.resolveLocationOffline === 'function')
+      ? GEO.resolveLocationOffline(locText, {
+          places: PLACES,
+          cities: CITIES,
+          ownAssets: ownAssets,
+          recentLocations: recentLocations,
+          chatAnchor: chatAnchor
+        })
+      : Object.assign({}, DEFAULT_LIVE_POS, { rawText: locText });
+
+    state.liveResolved = resolved;
+    state.livePlayerCityId = resolved.cityId || null;
+    state.livePlayerPlaceId = resolved.placeId || null;
+    PLAYER_POS.lon = resolved.lon;
+    PLAYER_POS.lat = resolved.lat;
+    writeChatAnchor(chatId, resolved);
+
+    var nextLocKey = [chatId, locText, resolved.displayLabel, resolved.lon.toFixed(4), resolved.lat.toFixed(4)].join('|');
+    state.liveLocKey = nextLocKey;
 
     // 1) 只读聚合名下资产
     var assetsByCity = {};
     var assetCount = 0;
-    var ownAssets = (user.名下资产 && typeof user.名下资产 === 'object') ? user.名下资产 : {};
     Object.keys(ownAssets).forEach(function (aName) {
       var a = ownAssets[aName];
       if (!a || typeof a !== 'object') return;
@@ -1523,8 +2048,17 @@ function bootApp() {
     var npcsByCity = {};
     var npcSeen = {};
     var npcCount = 0;
+    var activeCompanions = [];
     function pushNpc(name, info, isPresent) {
       if (!name || !info || typeof info !== 'object') return;
+      if (isPresent) {
+        activeCompanions.push({
+          name: name,
+          rel: String(info.与user的关系 || '当前在场'),
+          aff: info.好感度 != null ? Number(info.好感度) : null,
+          loc: String(info.当前位置 || info.位置 || '')
+        });
+      }
       var hay = [info.当前位置, info.位置, info.所在地点, info.住址, info.所在地, info.背景].filter(Boolean).join(' ');
       var m = matchCityAndPlace(hay);
       var cid = m ? m.cityId : (isPresent && state.livePlayerCityId ? state.livePlayerCityId : null);
@@ -1547,57 +2081,39 @@ function bootApp() {
     Object.keys(harem).forEach(function (k) { pushNpc(k, harem[k], false); });
     var femArch = (stat && stat.女性角色档案 && typeof stat.女性角色档案 === 'object') ? stat.女性角色档案 : {};
     Object.keys(femArch).forEach(function (k) { pushNpc(k, femArch[k], false); });
+    state.liveActiveCompanions = activeCompanions;
     state.liveNpcsByCity = npcsByCity;
     state.liveAllNpcsCount = npcCount;
 
-    refreshMarkers();
-    if (state.selectedPlace) renderPreviewCard();
-    updateBanner();
+    var isNewOpen = reason === 'open' || (openSeq !== state.lastOpenSeq);
+    var isChatSwitch = reason === 'chat_changed';
+    var isLocationChanged = Boolean(prevLocKey && nextLocKey !== prevLocKey);
+    var firstSync = !state.hasReceivedHostSync;
+    state.hasReceivedHostSync = true;
+    state.lastOpenSeq = openSeq;
+
+    var shouldFocus = isNewOpen || isChatSwitch || firstSync || (reason === 'live_update' && isLocationChanged);
+    if (shouldFocus) {
+      focusOnLiveUser({ instant: firstSync || isNewOpen });
+    }
+
+    if (typeof refreshLiveUserMarker === 'function') refreshLiveUserMarker();
+    if (typeof updateLiveUserRing === 'function') updateLiveUserRing();
+    if (typeof refreshMarkers === 'function') refreshMarkers();
+    if (state.selectedPlace) {
+      if (state.selectedPlace.isLiveUser && typeof openLiveUserCard === 'function') openLiveUserCard(true);
+      else if (typeof renderPreviewCard === 'function') renderPreviewCard();
+    }
+    if (typeof updateBanner === 'function') updateBanner();
+
+    if (resolved.needsGeocode && resolved.geocodeQuery) {
+      refineLiveLocationWithGeocode(resolved, nextLocKey, shouldFocus);
+    }
   }
 
   window.addEventListener('message', function (ev) {
     if (ev.data && ev.data.type === 'shn-earth-map-sync') ingestHostSync(ev.data);
   });
-  var state = {
-    theme: 'obsidian',     // 'obsidian' | 'day'
-    pureZh: true,          // 默认纯中文模式，彻底过滤英文/拼音杂标
-    satProvider: 'esri',   // 'esri' | 'amap' | 'google'
-    satFailCount: 0,
-    vecFailCount: 0,
-    diagMsg: '',
-    useAmapRoads: false,
-    liveLocText: '',
-    livePlayerCityId: null,
-    livePlayerPlaceId: null,
-    liveAssetsByCity: {},
-    liveNpcsByCity: {},
-    liveAllAssetsCount: 0,
-    liveAllNpcsCount: 0,
-    category: 'all',       // 'all' | 'landmark' | 'leisure' | 'culture' | 'shopping' | 'business'
-    forceSatellite: false,
-    narrow: false,
-    selectedPlace: null,   // curated place object OR synthetic native POI object
-    expandedDetail: false,
-    popoverMode: null,     // null | 'city' | 'search' | 'fav'
-    favorites: ['spot_bund', 'spot_lujiazui', 'jp_tyo_ginza', 'fr_par_vendome'],
-    hour: 21.5,
-    panoOpen: false,
-    panoMode: 'L4',
-    panoScopeId: 'bund',
-    panoPoiId: 'bund_rooftop_club',
-    panoSplit: false,
-    panoSplitPct: 50,
-    panoCam: { x: 0, y: 0, scale: 1, minScale: 0.25, maxScale: 3.4 },
-    panoSharp: true,
-    panoCommitted: false,
-    panoLayoutScale: 1,
-    panoPlace: null,
-    panoCustom: null,
-    slotPrompts: {},
-    slotResearched: {},
-    slotBusy: false,
-    slotOpenToken: 0
-  };
 
   var mapStage = document.getElementById('map-stage');
   var activeCityLabel = document.getElementById('active-city-label');
@@ -1610,6 +2126,7 @@ function bootApp() {
   var previewMain = document.getElementById('preview-main');
   var previewActions = document.getElementById('preview-actions');
   var previewDrawer = document.getElementById('preview-drawer');
+  var routeCard = document.getElementById('route-card');
   var zoomLvlEl = document.getElementById('zoom-lvl');
   var simInput = document.getElementById('sim-input');
   var simToast = document.getElementById('sim-toast');
@@ -1657,11 +2174,12 @@ function bootApp() {
   var mobileMedia = window.matchMedia('(max-width: 768px)');
   var isMobileUi = mobileMedia.matches;
   document.body.classList.toggle('is-mobile-ui', isMobileUi);
+  var initLive = state.liveResolved || DEFAULT_LIVE_POS;
   var map = new maplibregl.Map({
     container: 'map-canvas',
     style: STYLES.buildStyle({ theme: state.theme, forceSatellite: state.forceSatellite, category: state.category, satProvider: state.satProvider, pureZh: state.pureZh, useAmapRoads: state.useAmapRoads }),
-    center: [108.5, 31.0],
-    zoom: 1.75,
+    center: [initLive.lon, initLive.lat],
+    zoom: initLive.zoom || 12.8,
     pitch: 0,
     bearing: 0,
     maxPitch: 0,
@@ -1673,6 +2191,8 @@ function bootApp() {
     localIdeographFontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
     attributionControl: { compact: isMobileUi }
   });
+  map.on('dragstart', function () { state.userDraggedSinceLiveFocus = true; });
+  map.on('wheel', function () { state.userDraggedSinceLiveFocus = true; });
 
   var diagErrors = [];
   function showDiag(msg) {
@@ -1752,8 +2272,198 @@ function bootApp() {
 
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 96, unit: 'metric' }), 'bottom-left');
 
+  var liveUserMarker = null;
+  var routeDestMarker = null;
+
+  function buildEmptyFc() { return { type: 'FeatureCollection', features: [] }; }
+
+  function installLiveUserRingLayer() {
+    if (!map) return;
+    var isDay = state.theme === 'day';
+    var ringColor = isDay ? '#2563eb' : '#e6c278';
+    try {
+      if (!map.getSource('shn-live-user-ring')) {
+        map.addSource('shn-live-user-ring', { type: 'geojson', data: buildEmptyFc() });
+      }
+      if (!map.getLayer('shn-live-user-ring-fill')) {
+        map.addLayer({
+          id: 'shn-live-user-ring-fill',
+          type: 'fill',
+          source: 'shn-live-user-ring',
+          minzoom: 8.5,
+          paint: { 'fill-color': ringColor, 'fill-opacity': isDay ? 0.09 : 0.08 }
+        });
+      }
+      if (!map.getLayer('shn-live-user-ring-line')) {
+        map.addLayer({
+          id: 'shn-live-user-ring-line',
+          type: 'line',
+          source: 'shn-live-user-ring',
+          minzoom: 8.5,
+          paint: { 'line-color': ringColor, 'line-width': 1.4, 'line-opacity': 0.55, 'line-dasharray': [3, 2.5] }
+        });
+      }
+    } catch (_eRing) {}
+    updateLiveUserRing();
+  }
+
+  function updateLiveUserRing() {
+    if (!map) return;
+    if (!map.getSource('shn-live-user-ring')) {
+      try { if (map.getStyle()) installLiveUserRingLayer(); } catch (_eTryR) {}
+    }
+    if (!map.getSource('shn-live-user-ring')) return;
+    var res = state.liveResolved;
+    if (!res || !isFinite(res.lon) || !isFinite(res.lat)) {
+      map.getSource('shn-live-user-ring').setData(buildEmptyFc());
+      return;
+    }
+    var poly = (GEO && typeof GEO.buildCirclePolygon === 'function')
+      ? GEO.buildCirclePolygon(res.lon, res.lat, res.radiusKm || 1.2, 48)
+      : buildEmptyFc();
+    try { map.getSource('shn-live-user-ring').setData(poly); } catch (_eUpd) {}
+  }
+
+  function installRouteLayers() {
+    if (!map) return;
+    var isDay = state.theme === 'day';
+    var casingColor = isDay ? '#ffffff' : '#090d14';
+    var coreColor = isDay ? '#9a6e1c' : '#e6c278';
+    try {
+      if (!map.getSource('shn-route-source')) {
+        map.addSource('shn-route-source', { type: 'geojson', data: buildEmptyFc() });
+      }
+      if (!map.getLayer('shn-route-casing')) {
+        map.addLayer({
+          id: 'shn-route-casing',
+          type: 'line',
+          source: 'shn-route-source',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': casingColor, 'line-width': 6.5, 'line-opacity': 0.85 }
+        });
+      }
+      if (!map.getLayer('shn-route-core')) {
+        map.addLayer({
+          id: 'shn-route-core',
+          type: 'line',
+          source: 'shn-route-source',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': coreColor, 'line-width': 3.5, 'line-opacity': 0.96 }
+        });
+      }
+    } catch (_eRt) {}
+    updateRouteLayers();
+  }
+
+  function updateRouteLayers() {
+    if (!map) return;
+    if (!map.getSource('shn-route-source')) {
+      try { if (map.getStyle()) installRouteLayers(); } catch (_eTryRt) {}
+    }
+    if (!map.getSource('shn-route-source')) return;
+    var rt = state.route;
+    if (!rt || !Array.isArray(rt.coords) || rt.coords.length < 2) {
+      try { map.getSource('shn-route-source').setData(buildEmptyFc()); } catch (_eClr) {}
+      return;
+    }
+    var fc = {
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        properties: { mode: rt.mode },
+        geometry: { type: 'LineString', coordinates: rt.coords }
+      }]
+    };
+    try {
+      map.getSource('shn-route-source').setData(fc);
+      if (map.getLayer('shn-route-core')) {
+        var dash = rt.mode === 'flight' ? [3, 2.2] : (rt.mode === 'foot' ? [1.6, 1.8] : [1, 0]);
+        map.setPaintProperty('shn-route-core', 'line-dasharray', dash);
+      }
+    } catch (_eRtUpd) {}
+  }
+
+  function refreshLiveUserMarker() {
+    var res = state.liveResolved;
+    if (!res || !isFinite(res.lon) || !isFinite(res.lat)) {
+      if (liveUserMarker) { liveUserMarker.remove(); liveUserMarker = null; }
+      return;
+    }
+    var z = map ? map.getZoom() : 12.8;
+    var shortLabel = res.displayLabel || state.liveLocText || '当前位置';
+    if (!liveUserMarker) {
+      var el = document.createElement('div');
+      el.id = 'shn-live-user-marker';
+      el.className = 'shn-user-pin';
+      el.innerHTML =
+        '<div class="shn-user-pill"><span class="shn-user-pill-tag">当前</span><span class="shn-user-pill-name"></span></div>' +
+        '<div class="shn-user-beacon"><span class="shn-user-pulse"></span><span class="shn-user-core"></span></div>';
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        openLiveUserCard(false);
+      });
+      liveUserMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([res.lon, res.lat]).addTo(map);
+    } else {
+      liveUserMarker.setLngLat([res.lon, res.lat]);
+    }
+    var rootEl = liveUserMarker.getElement();
+    if (rootEl) {
+      rootEl.classList.toggle('is-globe', z < 5.6);
+      var nameSpan = rootEl.querySelector('.shn-user-pill-name');
+      if (nameSpan) nameSpan.textContent = shortLabel;
+      rootEl.title = '实时对话位置：' + shortLabel + '（点击查看详情）';
+    }
+  }
+
+  function sourceLabelZh(src) {
+    var m = {
+      curated_place: '精选地标直连',
+      offline_district: '离线区级索引',
+      offline_city: '离线城市中心',
+      online_geocode: '联网精确坐标',
+      asset_link: '名下资产反查',
+      history_backtrack: '历史楼层锚点',
+      chat_anchor: '本聊天坐标继承',
+      provisional_default: '暂定默认位置'
+    };
+    return m[src] || '实时位置';
+  }
+
+  function openLiveUserCard(keepExpanded) {
+    var res = state.liveResolved || DEFAULT_LIVE_POS;
+    var nearCurated = null;
+    var bestKm = 9999;
+    PLACES.forEach(function (p) {
+      var d = haversineKm(res.lon, res.lat, p.lon, p.lat);
+      if (d < bestKm) { bestKm = d; nearCurated = p; }
+    });
+    var synth = {
+      id: '__live_user__',
+      isLiveUser: true,
+      name: res.displayLabel || '当前所在位置',
+      zone: (state.liveLocText ? ('对话原文：' + state.liveLocText) : '当前对话尚未提供精确位置') + ' · ' + res.lat.toFixed(4) + ', ' + res.lon.toFixed(4),
+      country: res.cityId && CITIES[res.cityId] ? CITIES[res.cityId].country : 'CN',
+      cityId: res.cityId || (nearCurated && bestKm <= 45 ? nearCurated.cityId : null),
+      lon: res.lon,
+      lat: res.lat,
+      liveSource: res.source,
+      liveGranularity: res.granularity,
+      nearCurated: bestKm <= 12 ? nearCurated : null,
+      nearCuratedKm: bestKm,
+      summary: '实时同步自当前 SillyTavern 对话最新楼层（' + sourceLabelZh(res.source) + '）。可在顶部搜索栏输入全球任意地点规划线路，或点击附近地标进入 2.5D 实景。',
+      actions: nearCurated && bestKm <= 30 ? [{
+        label: '前往附近精选地标「' + nearCurated.name + '」',
+        text: '我离开' + (res.displayLabel || '当前位置') + '，动身前往' + nearCurated.name + '看看。'
+      }] : []
+    };
+    if (!keepExpanded) state.expandedDetail = true;
+    selectPlace(synth, false);
+  }
+
   function installCustomOverlayLayers() {
     STYLES.registerPoiIcons(map, state.theme);
+    installLiveUserRingLayer();
+    installRouteLayers();
   }
 
   var notifiedReady = false;
@@ -1764,6 +2474,7 @@ function bootApp() {
   }
   map.on('style.load', function () {
     installCustomOverlayLayers();
+    refreshLiveUserMarker();
     refreshMarkers();
     notifyHostReady();
   });
@@ -2105,11 +2816,15 @@ function bootApp() {
       activeMarkers.push(mk);
     });
 
+    refreshLiveUserMarker();
+
     // 更新左上角城市显示与顶部状态提示
     if (z < 4.5) {
       activeCityLabel.textContent = '地球仪';
     } else if (nearCity) {
       activeCityLabel.textContent = nearCity.name;
+    } else if (state.liveResolved && state.liveResolved.cityName && haversineKm(center.lng, center.lat, state.liveResolved.lon, state.liveResolved.lat) < 60) {
+      activeCityLabel.textContent = state.liveResolved.cityName;
     } else {
       var closest = findNearestCity(center.lng, center.lat, 25);
       activeCityLabel.textContent = closest ? (COUNTRY_MAP[closest.country] ? COUNTRY_MAP[closest.country].name : closest.name) : '全球';
@@ -2127,12 +2842,13 @@ function bootApp() {
       bannerText.textContent = state.diagMsg;
     } else if (z < 4.5) {
       stageBanner.classList.remove('is-hidden');
-      var locSuffix = state.liveLocText ? (' · 存档位置：' + state.liveLocText) : '';
-      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.1');
+      var locName = (state.liveResolved && state.liveResolved.displayLabel) || state.liveLocText;
+      var locSuffix = locName ? (' · 当前：' + locName) : '';
+      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.6');
       bannerText.textContent = '都市地图 ' + emVer + ' · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
     } else if (z < 6.4 && !state.forceSatellite) {
       stageBanner.classList.remove('is-hidden');
-      bannerText.textContent = '卫星地球 ⇄ 全球统一中文矢量地图 无极过渡中';
+      bannerText.textContent = '卫星地球与全球中文矢量地图过渡中';
     } else {
       stageBanner.classList.add('is-hidden');
     }
@@ -2183,17 +2899,18 @@ function bootApp() {
     moveTimer = setTimeout(refreshMarkers, 40);
   });
 
-  // ==================== 左下地点预览卡与名城特化详情 ====================
+  // ==================== 左下地点预览卡、实时位置详情与真实路线规划 ====================
   function selectPlace(place, showNativePin) {
     state.selectedPlace = place;
     if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
     if (showNativePin && place) {
       var el = document.createElement('div');
       el.className = 'shn-marker is-selected';
-      el.innerHTML = '<div class="shn-marker-pill"><span>📍 ' + escHtml(place.name) + '</span></div><div class="shn-marker-stem"></div>';
+      el.innerHTML = '<div class="shn-marker-pill">' + icoSvg('pin', 'is-sm') + '<span>' + escHtml(place.name) + '</span></div><div class="shn-marker-stem"></div>';
       el.addEventListener('click', function (ev) { ev.stopPropagation(); enterPanoramaFor(place); });
       nativePinMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([place.lon, place.lat]).addTo(map);
     }
+    if (place && routeCard) routeCard.classList.add('is-hidden');
     refreshMarkers();
     renderPreviewCard();
   }
@@ -2202,80 +2919,115 @@ function bootApp() {
     var p = state.selectedPlace;
     if (!p) {
       previewCard.classList.add('is-hidden');
+      if (state.route && routeCard) routeCard.classList.remove('is-hidden');
       syncPreviewAvoidance();
       return;
     }
     previewCard.classList.remove('is-hidden');
     previewCard.classList.toggle('is-expanded', state.expandedDetail);
 
+    var isLive = Boolean(p.isLiveUser);
     var cityObj = p.cityId ? CITIES[p.cityId] : null;
     var coObj = COUNTRY_MAP[p.country];
     var km = haversineKm(PLAYER_POS.lon, PLAYER_POS.lat, p.lon, p.lat);
     var isFav = state.favorites.indexOf(p.id) >= 0;
-    var has25d = Boolean(get25dTarget(p));
+    var has25d = Boolean(!isLive && get25dTarget(p));
     var ck = cityObj ? formatLocalClock(state.hour, cityObj.tz) : '';
+
+    var eyebrowTxt = isLive
+      ? ('实时对话位置 · ' + sourceLabelZh(p.liveSource))
+      : (has25d ? '区域标志 · 2.5D 实景全景' : (p.isSearchResult ? '全球检索地点 · 坐标定位' : (cityObj && cityObj.isMetropolis ? '著名都市 · 地点预览' : '地标 · 地点预览')));
+
+    var pillsHtml = isLive
+      ? '<span class="p-pill is-gold">区级实时定位</span>' +
+        (state.liveActiveCompanions.length ? '<span class="p-pill">同场 ' + state.liveActiveCompanions.length + ' 人</span>' : '') +
+        (ck ? '<span class="p-pill">当地 ' + escHtml(ck) + '</span>' : '')
+      : '<span class="p-pill is-gold">' + escHtml(formatEta(km)) + '</span>' +
+        (ck ? '<span class="p-pill">当地 ' + escHtml(ck) + '</span>' : '') +
+        (cityObj && cityObj.currency ? '<span class="p-pill">' + escHtml(cityObj.currency) + '</span>' : '');
 
     previewMain.innerHTML =
       '<div class="preview-top">' +
         '<div style="min-width:0;flex:1 1 auto;">' +
-          '<div class="preview-eyebrow"><span>📍</span><span>' + (has25d ? '区域标志 · 2.5D 实景全景' : (cityObj && cityObj.isMetropolis ? '著名都市 · 地点预览' : '地标 · 地点预览')) + '</span></div>' +
+          '<div class="preview-eyebrow">' + icoSvg(isLive ? 'crosshair' : 'pin', 'is-sm') + '<span>' + escHtml(eyebrowTxt) + '</span></div>' +
           '<div class="preview-title">' + escHtml(p.name) + '</div>' +
           '<div class="preview-sub">' + escHtml(p.zone || (coObj ? coObj.name : '')) + '</div>' +
         '</div>' +
         skylineSvg(p.cityId) +
       '</div>' +
-      '<div class="preview-meta-pills">' +
-        '<span class="p-pill is-gold">' + escHtml(formatEta(km)) + '</span>' +
-        (ck ? '<span class="p-pill">当地 ' + escHtml(ck) + '</span>' : '') +
-        (cityObj && cityObj.currency ? '<span class="p-pill">' + escHtml(cityObj.currency) + '</span>' : '') +
-      '</div>';
+      '<div class="preview-meta-pills">' + pillsHtml + '</div>';
 
-    previewActions.innerHTML =
-      '<button type="button" class="p-btn" id="pa-focus">⌖ 聚焦</button>' +
-      '<button type="button" class="p-btn' + (isFav ? ' is-fav' : '') + '" id="pa-fav">' + (isFav ? '★ 已藏' : '☆ 收藏') + '</button>' +
-      '<button type="button" class="p-btn is-primary" id="pa-pano">' + (has25d ? '进 2.5D 实景 →' : '2.5D 实景槽位 →') + '</button>' +
-      '<button type="button" class="p-btn" id="pa-detail">' + (state.expandedDetail ? '∧ 收起' : '∨ 详情') + '</button>';
+    if (isLive) {
+      previewActions.innerHTML =
+        '<button type="button" class="p-btn" id="pa-focus">' + icoSvg('crosshair', 'is-sm') + '<span>居中定位</span></button>' +
+        (p.nearCurated ? '<button type="button" class="p-btn is-primary" id="pa-near-25d" title="' + escHtml(p.nearCurated.name) + '"><span>附近 2.5D 实景</span>' + icoSvg('arrowRight', 'is-sm') + '</button>' : '<button type="button" class="p-btn is-primary" id="pa-search-go">' + icoSvg('route', 'is-sm') + '<span>规划路线</span></button>') +
+        '<button type="button" class="p-btn" id="pa-detail">' + icoSvg(state.expandedDetail ? 'chevUp' : 'chevDown', 'is-sm') + '<span>' + (state.expandedDetail ? '收起' : '详情') + '</span></button>';
+      document.getElementById('pa-focus').addEventListener('click', function () { focusOnLiveUser({ instant: false, force: true }); });
+      var nearBtn = document.getElementById('pa-near-25d');
+      if (nearBtn && p.nearCurated) nearBtn.addEventListener('click', function () { enterPanoramaFor(p.nearCurated); });
+      var sgBtn = document.getElementById('pa-search-go');
+      if (sgBtn) sgBtn.addEventListener('click', function () { searchInput.focus(); openPopover('search'); });
+      document.getElementById('pa-detail').addEventListener('click', function () {
+        state.expandedDetail = !state.expandedDetail;
+        renderPreviewCard();
+      });
+    } else {
+      previewActions.innerHTML =
+        '<button type="button" class="p-btn" id="pa-focus">' + icoSvg('crosshair', 'is-sm') + '<span>聚焦</span></button>' +
+        '<button type="button" class="p-btn" id="pa-route">' + icoSvg('route', 'is-sm') + '<span>路线</span></button>' +
+        '<button type="button" class="p-btn' + (isFav ? ' is-fav' : '') + '" id="pa-fav">' + icoSvg(isFav ? 'starFill' : 'star', 'is-sm') + '<span>' + (isFav ? '已藏' : '收藏') + '</span></button>' +
+        '<button type="button" class="p-btn is-primary" id="pa-pano"><span>' + (has25d ? '进 2.5D 实景' : '2.5D 槽位') + '</span>' + icoSvg('arrowRight', 'is-sm') + '</button>' +
+        '<button type="button" class="p-btn" id="pa-detail">' + icoSvg(state.expandedDetail ? 'chevUp' : 'chevDown', 'is-sm') + '<span>' + (state.expandedDetail ? '收起' : '详情') + '</span></button>';
 
-    document.getElementById('pa-focus').addEventListener('click', function () { flyToPlace(p, 15.6); });
-    document.getElementById('pa-fav').addEventListener('click', function () {
-      var idx = state.favorites.indexOf(p.id);
-      if (idx >= 0) state.favorites.splice(idx, 1); else state.favorites.push(p.id);
-      renderPreviewCard();
-    });
-    document.getElementById('pa-pano').addEventListener('click', function () { enterPanoramaFor(p); });
-    document.getElementById('pa-detail').addEventListener('click', function () {
-      state.expandedDetail = !state.expandedDetail;
-      renderPreviewCard();
-    });
+      document.getElementById('pa-focus').addEventListener('click', function () { flyToPlace(p, 15.4); });
+      document.getElementById('pa-route').addEventListener('click', function () { planRouteTo(p); });
+      document.getElementById('pa-fav').addEventListener('click', function () {
+        var idx = state.favorites.indexOf(p.id);
+        if (idx >= 0) state.favorites.splice(idx, 1); else state.favorites.push(p.id);
+        renderPreviewCard();
+      });
+      document.getElementById('pa-pano').addEventListener('click', function () { enterPanoramaFor(p); });
+      document.getElementById('pa-detail').addEventListener('click', function () {
+        state.expandedDetail = !state.expandedDetail;
+        renderPreviewCard();
+      });
+    }
 
-    // 可展开的特化详情内容（含实时存档名下资产与熟人只读聚合）
+    // 可展开的特化详情内容（含当前同场人物、存档名下资产与熟人只读聚合）
     var dHtml = '<p class="drawer-txt">' + escHtml(p.summary || '') + '</p>';
+    if (isLive && state.liveActiveCompanions.length) {
+      dHtml += '<div class="drawer-sec is-live-npc"><div class="drawer-head"><span>' + icoSvg('users', 'is-sm') + '当前同场角色（' + state.liveActiveCompanions.length + ' 位）</span><span>实时同步</span></div>';
+      state.liveActiveCompanions.slice(0, 6).forEach(function (n) {
+        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;"><span><strong>' + escHtml(n.name) + '</strong> <span style="color:var(--text-muted);">' + escHtml(n.rel) + '</span></span><span style="color:#7dd3fc;">' + (n.aff != null ? ('好感 ' + n.aff) : '') + '</span></div>';
+      });
+      dHtml += '</div>';
+    }
     var liveAssets = p.cityId && state.liveAssetsByCity[p.cityId] ? state.liveAssetsByCity[p.cityId] : [];
     if (liveAssets.length) {
-      dHtml += '<div class="drawer-sec is-live-own"><div class="drawer-head"><span>🏛 存档名下资产（' + liveAssets.length + ' 处）</span><span>只读同步</span></div>';
+      dHtml += '<div class="drawer-sec is-live-own"><div class="drawer-head"><span>' + icoSvg('building', 'is-sm') + '存档名下资产（' + liveAssets.length + ' 处）</span><span>只读同步</span></div>';
       liveAssets.slice(0, 5).forEach(function (a) {
-        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;"><span><strong>' + escHtml(a.name) + '</strong> <span style="color:var(--text-muted);">(' + escHtml(a.type) + (a.ratio ? '·' + escHtml(a.ratio) : '') + ')</span></span><strong style="color:var(--gold);white-space:nowrap;">' + escHtml(a.valText || '名下') + '</strong></div>';
+        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;"><span><strong>' + escHtml(a.name) + '</strong> <span style="color:var(--text-muted);">(' + escHtml(a.type) + (a.ratio ? '·' + escHtml(a.ratio) : '') + ')</span></span><strong style="color:var(--gold);white-space:nowrap;">' + escHtml(a.valText || '名下') + '</strong></div>';
       });
       dHtml += '</div>';
     }
-    var liveNpcs = p.cityId && state.liveNpcsByCity[p.cityId] ? state.liveNpcsByCity[p.cityId] : [];
+    var liveNpcs = !isLive && p.cityId && state.liveNpcsByCity[p.cityId] ? state.liveNpcsByCity[p.cityId] : [];
     if (liveNpcs.length) {
-      dHtml += '<div class="drawer-sec is-live-npc"><div class="drawer-head"><span>👥 存档熟人 / 在场（' + liveNpcs.length + ' 位）</span><span>只读同步</span></div>';
+      dHtml += '<div class="drawer-sec is-live-npc"><div class="drawer-head"><span>' + icoSvg('users', 'is-sm') + '存档熟人 / 在场（' + liveNpcs.length + ' 位）</span><span>只读同步</span></div>';
       liveNpcs.slice(0, 6).forEach(function (n) {
-        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;"><span><strong>' + escHtml(n.name) + '</strong> <span style="color:var(--text-muted);">' + escHtml(n.rel) + (n.present ? ' · 在场' : '') + '</span></span><span style="color:#7dd3fc;">' + (n.aff != null ? ('好感 ' + n.aff) : '') + '</span></div>';
+        dHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;"><span><strong>' + escHtml(n.name) + '</strong> <span style="color:var(--text-muted);">' + escHtml(n.rel) + (n.present ? ' · 在场' : '') + '</span></span><span style="color:#7dd3fc;">' + (n.aff != null ? ('好感 ' + n.aff) : '') + '</span></div>';
       });
       dHtml += '</div>';
     }
-    if (cityObj && cityObj.isMetropolis && cityObj.specialty) {
+    if (!isLive && cityObj && cityObj.isMetropolis && cityObj.specialty) {
       var sp = cityObj.specialty;
-      dHtml += '<div class="drawer-sec is-spec"><div class="drawer-head"><span>★ ' + escHtml(sp.title) + '</span><span>' + escHtml(cityObj.fx) + '</span></div>';
+      dHtml += '<div class="drawer-sec is-spec"><div class="drawer-head"><span>' + icoSvg('star', 'is-sm') + escHtml(sp.title) + '</span><span>' + escHtml(cityObj.fx) + '</span></div>';
       dHtml += '<p class="drawer-txt">' + escHtml(sp.vibe) + '</p>';
       if (sp.fixer) {
-        dHtml += '<div style="font-size:11px;color:var(--text-muted);">联络人：<strong style="color:var(--text);">' + escHtml(sp.fixer.name) + '</strong>（' + escHtml(sp.fixer.role) + '）— ' + escHtml(sp.fixer.note) + '</div>';
+        dHtml += '<div style="font-size:11.5px;color:var(--text-muted);">联络人：<strong style="color:var(--text);">' + escHtml(sp.fixer.name) + '</strong>（' + escHtml(sp.fixer.role) + '）— ' + escHtml(sp.fixer.note) + '</div>';
       }
       if (sp.perks && sp.perks.length) {
         sp.perks.forEach(function (pk, idx) {
-          dHtml += '<button type="button" class="drawer-act-btn" data-sp-perk="' + idx + '"><span>' + escHtml(pk.label) + '</span><span style="color:var(--gold);">' + (pk.jump ? '实景 →' : '预填 ↗') + '</span></button>';
+          dHtml += '<button type="button" class="drawer-act-btn" data-sp-perk="' + idx + '"><span>' + escHtml(pk.label) + '</span><span style="color:var(--gold);">' + (pk.jump ? '进实景' : '预填') + '</span></button>';
         });
       }
       dHtml += '</div>';
@@ -2283,14 +3035,14 @@ function bootApp() {
     if (p.market && p.market.length) {
       dHtml += '<div class="drawer-sec"><div class="drawer-head"><span>本地参考行情</span><span>' + escHtml(cityObj ? cityObj.fx : '') + '</span></div>';
       p.market.forEach(function (m) {
-        dHtml += '<div style="display:flex;justify-content:space-between;font-size:11.5px;"><span style="color:var(--text-muted);">' + escHtml(m.k) + '</span><strong>' + escHtml(m.v) + '</strong></div>';
+        dHtml += '<div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--text-muted);">' + escHtml(m.k) + '</span><strong>' + escHtml(m.v) + '</strong></div>';
       });
       dHtml += '</div>';
     }
     if (p.actions && p.actions.length) {
       dHtml += '<div class="drawer-sec"><div class="drawer-head"><span>前往 / 行动预填</span><span>不自动发送</span></div>';
       p.actions.forEach(function (a, i) {
-        dHtml += '<button type="button" class="drawer-act-btn" data-p-act="' + i + '"><span>' + escHtml(a.label) + '</span><span style="color:var(--gold);">' + (a.jump ? '进全景 →' : '预填 ↗') + '</span></button>';
+        dHtml += '<button type="button" class="drawer-act-btn" data-p-act="' + i + '"><span>' + escHtml(a.label) + '</span><span style="color:var(--gold);">' + (a.jump ? '进全景' : '预填') + '</span></button>';
       });
       dHtml += '</div>';
     }
@@ -2315,18 +3067,268 @@ function bootApp() {
   }
 
   function syncPreviewAvoidance() {
-    var open = !previewCard.classList.contains('is-hidden') && Boolean(state.selectedPlace);
+    var previewOpen = !previewCard.classList.contains('is-hidden') && Boolean(state.selectedPlace);
+    var routeOpen = Boolean(routeCard && !routeCard.classList.contains('is-hidden') && (state.route || state.routeLoading));
+    var activeCard = routeOpen ? routeCard : (previewOpen ? previewCard : null);
+    var open = Boolean(activeCard);
     document.body.classList.toggle('has-preview-open', open);
     if (!open) {
       document.documentElement.style.setProperty('--preview-avoid', '0px');
       return;
     }
     requestAnimationFrame(function () {
-      if (!document.body.classList.contains('has-preview-open')) return;
-      var rect = previewCard.getBoundingClientRect();
+      if (!document.body.classList.contains('has-preview-open') || !activeCard) return;
+      var rect = activeCard.getBoundingClientRect();
       var avoid = Math.min(rect.height + 18, Math.max(96, window.innerHeight - 260));
       document.documentElement.style.setProperty('--preview-avoid', Math.max(0, Math.round(avoid)) + 'px');
     });
+  }
+
+  // ==================== 全球线路规划引擎（OSRM 真实路网 + 球面大圆航线） ====================
+  var routeAbortCtrl = null;
+  var routeSeq = 0;
+
+  function clearRoute() {
+    if (routeAbortCtrl) { try { routeAbortCtrl.abort(); } catch (_e) {} routeAbortCtrl = null; }
+    state.route = null;
+    state.routeLoading = false;
+    state.routeError = '';
+    if (routeDestMarker) { routeDestMarker.remove(); routeDestMarker = null; }
+    updateRouteLayers();
+    if (routeCard) {
+      routeCard.classList.add('is-hidden');
+      routeCard.classList.remove('is-steps-open');
+      routeCard.innerHTML = '';
+    }
+    syncPreviewAvoidance();
+  }
+
+  function fitRouteBounds(coords) {
+    if (!map || !Array.isArray(coords) || coords.length < 2) return;
+    var minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    for (var i = 0; i < coords.length; i++) {
+      var lon = coords[i][0], lat = coords[i][1];
+      if (!isFinite(lon) || !isFinite(lat)) continue;
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+    if (!isFinite(minLon) || !isFinite(maxLon)) return;
+    var pad = isMobileUi
+      ? { top: 136, right: 40, bottom: 268, left: 40 }
+      : { top: 156, right: 140, bottom: 120, left: 420 };
+    try {
+      map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: pad, maxZoom: 15.2, duration: 900 });
+    } catch (_eFit) {}
+  }
+
+  function renderRouteCard() {
+    if (!routeCard) return;
+    if (!state.route && !state.routeLoading) {
+      routeCard.classList.add('is-hidden');
+      syncPreviewAvoidance();
+      return;
+    }
+    // 线路卡与预览卡协同互斥，防止左下双卡堆叠遮挡地图
+    previewCard.classList.add('is-hidden');
+    routeCard.classList.remove('is-hidden');
+
+    var rt = state.route;
+    if (state.routeLoading && !rt) {
+      routeCard.innerHTML =
+        '<div class="route-head">' +
+          '<div class="route-top-row"><div class="route-title-wrap"><div class="route-eyebrow">' + icoSvg('route', 'is-sm') + '<span>正在规划实时路线</span></div><div class="route-title">连接路网计算中…</div></div>' +
+          '<button type="button" class="preview-close" id="btn-route-close" style="position:static;" aria-label="清除路线">' + icoSvg('close', 'is-sm') + '</button></div>' +
+        '</div>';
+      var bc = document.getElementById('btn-route-close');
+      if (bc) bc.addEventListener('click', clearRoute);
+      syncPreviewAvoidance();
+      return;
+    }
+
+    var originName = (state.liveResolved && state.liveResolved.displayLabel) || '当前位置';
+    var distTxt = GEO ? GEO.formatDistanceZh(rt.distanceMeters) : (rt.distanceMeters >= 1000 ? (rt.distanceMeters / 1000).toFixed(1) + ' km' : Math.round(rt.distanceMeters) + ' m');
+    var durTxt = GEO ? GEO.formatDurationZh(rt.durationSec) : (Math.max(1, Math.round(rt.durationSec / 60)) + ' 分钟');
+    var steps = Array.isArray(rt.steps) ? rt.steps : [];
+    routeCard.classList.toggle('is-steps-open', Boolean(rt.stepsOpen));
+
+    var modeLabel = rt.mode === 'foot' ? '步行' : (rt.mode === 'flight' ? '直飞航线' : '驾车');
+    routeCard.innerHTML =
+      '<div class="route-head">' +
+        '<div class="route-top-row">' +
+          '<div class="route-title-wrap">' +
+            '<div class="route-eyebrow">' + icoSvg('route', 'is-sm') + '<span>' + escHtml(rt.sourceLabel || '路线规划') + '</span></div>' +
+            '<div class="route-title" title="' + escHtml(rt.dest.name) + '">前往 ' + escHtml(rt.dest.name) + '</div>' +
+            '<div class="route-sub" title="' + escHtml(originName) + '">起点：' + escHtml(originName) + (rt.note ? (' · ' + escHtml(rt.note)) : '') + '</div>' +
+          '</div>' +
+          '<button type="button" class="preview-close" id="btn-route-close" style="position:static;" aria-label="清除路线">' + icoSvg('close', 'is-sm') + '</button>' +
+        '</div>' +
+        '<div class="route-metrics">' +
+          '<span class="route-metric-main">' + escHtml(durTxt) + '</span>' +
+          '<span class="route-metric-dist">' + escHtml(distTxt) + '</span>' +
+          '<span class="route-metric-note">' + (state.routeLoading ? '更新中…' : escHtml(modeLabel)) + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="route-modes" role="group" aria-label="出行方式">' +
+        '<button type="button" class="route-mode-btn' + (rt.mode === 'driving' ? ' active' : '') + '" data-rmode="driving">' + icoSvg('car', 'is-sm') + '<span>驾车</span></button>' +
+        '<button type="button" class="route-mode-btn' + (rt.mode === 'foot' ? ' active' : '') + '" data-rmode="foot">' + icoSvg('walk', 'is-sm') + '<span>步行</span></button>' +
+        '<button type="button" class="route-mode-btn' + (rt.mode === 'flight' ? ' active' : '') + '" data-rmode="flight">' + icoSvg('plane', 'is-sm') + '<span>航线</span></button>' +
+      '</div>' +
+      '<div class="route-actions">' +
+        '<button type="button" class="p-btn is-primary" id="btn-route-prefill"><span>预填出行行动</span>' + icoSvg('arrowRight', 'is-sm') + '</button>' +
+        (steps.length ? '<button type="button" class="p-btn" id="btn-route-steps">' + icoSvg(rt.stepsOpen ? 'chevUp' : 'chevDown', 'is-sm') + '<span>步骤 (' + steps.length + ')</span></button>' : '') +
+        '<button type="button" class="p-btn" id="btn-route-clear">清除</button>' +
+      '</div>' +
+      '<div class="route-steps-drawer">' +
+        steps.map(function (st, idx) {
+          return '<div class="route-step-row"><span class="route-step-idx">' + (idx + 1) + '.</span><span>' + escHtml(st) + '</span></div>';
+        }).join('') +
+      '</div>';
+
+    document.getElementById('btn-route-close').addEventListener('click', clearRoute);
+    document.getElementById('btn-route-clear').addEventListener('click', clearRoute);
+    routeCard.querySelectorAll('[data-rmode]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var nextM = b.getAttribute('data-rmode');
+        if (!nextM || (state.route && state.route.mode === nextM && !state.routeLoading)) return;
+        planRouteTo(rt.dest, nextM);
+      });
+    });
+    var stepsBtn = document.getElementById('btn-route-steps');
+    if (stepsBtn) {
+      stepsBtn.addEventListener('click', function () {
+        if (!state.route) return;
+        state.route.stepsOpen = !state.route.stepsOpen;
+        renderRouteCard();
+      });
+    }
+    var prefillBtn = document.getElementById('btn-route-prefill');
+    if (prefillBtn) {
+      prefillBtn.addEventListener('click', function () {
+        var actionMode = rt.mode === 'foot' ? '步行前往' : (rt.mode === 'flight' ? '乘机直飞前往' : '乘车前往');
+        var txt = '我从' + originName + '出发，' + actionMode + rt.dest.name + '（全程约 ' + distTxt + '，预计 ' + durTxt + '）。';
+        fillSimInput(txt, actionMode + rt.dest.name);
+      });
+    }
+    syncPreviewAvoidance();
+  }
+
+  async function planRouteTo(dest, requestedMode) {
+    if (!dest || !isFinite(dest.lon) || !isFinite(dest.lat)) return;
+    closePopover();
+    var origin = state.liveResolved || DEFAULT_LIVE_POS;
+    var straightKm = haversineKm(origin.lon, origin.lat, dest.lon, dest.lat);
+    var mode = requestedMode || (straightKm > 1200 ? 'flight' : (straightKm <= 1.8 ? 'foot' : 'driving'));
+
+    if (routeAbortCtrl) { try { routeAbortCtrl.abort(); } catch (_e) {} }
+    routeAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var seq = ++routeSeq;
+    state.routeLoading = true;
+    state.routeError = '';
+    if (!state.route) renderRouteCard();
+    else renderRouteCard();
+
+    function applyDestinationPin() {
+      if (routeDestMarker) { routeDestMarker.remove(); routeDestMarker = null; }
+      var el = document.createElement('div');
+      el.className = 'shn-marker is-selected';
+      el.innerHTML = '<div class="shn-marker-pill">' + icoSvg('pin', 'is-sm') + '<span>终点 · ' + escHtml(dest.name) + '</span></div><div class="shn-marker-stem"></div>';
+      routeDestMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([dest.lon, dest.lat]).addTo(map);
+    }
+
+    function buildFlightFallback(noteText) {
+      var arcFeat = (GEO && typeof GEO.buildGreatCircleArc === 'function')
+        ? GEO.buildGreatCircleArc({ lon: origin.lon, lat: origin.lat }, { lon: dest.lon, lat: dest.lat }, 64)
+        : { geometry: { coordinates: [[origin.lon, origin.lat], [dest.lon, dest.lat]] } };
+      var distM = Math.max(100, Math.round(straightKm * 1000));
+      var durS = GEO ? GEO.estimateRealisticDurationSec(distM, 'flight') : Math.max(2400, Math.round(straightKm / 850 * 3600 + 2100));
+      return {
+        dest: dest,
+        mode: 'flight',
+        coords: arcFeat.geometry.coordinates,
+        distanceMeters: distM,
+        durationSec: durS,
+        steps: [
+          '从 ' + (origin.displayLabel || '当前位置') + ' 前往出发机场',
+          '沿球面大圆航线直飞 · 约 ' + (GEO ? GEO.formatDistanceZh(distM) : (straightKm.toFixed(0) + ' km')),
+          '抵达目的地：' + dest.name
+        ],
+        sourceLabel: '球面大圆航线',
+        note: noteText || '',
+        stepsOpen: false
+      };
+    }
+
+    if (mode === 'flight') {
+      state.route = buildFlightFallback('');
+      state.routeLoading = false;
+      applyDestinationPin();
+      updateRouteLayers();
+      renderRouteCard();
+      fitRouteBounds(state.route.coords);
+      return state.route;
+    }
+
+    // 超长跨洲/跨海距离直接切航线，避免 OSRM 长时间等待无结果
+    if (straightKm > 3500) {
+      state.route = buildFlightFallback('超长距离，已切直飞航线');
+      state.routeLoading = false;
+      applyDestinationPin();
+      updateRouteLayers();
+      renderRouteCard();
+      fitRouteBounds(state.route.coords);
+      return state.route;
+    }
+
+    try {
+      var profile = mode === 'foot' ? 'foot' : 'driving';
+      var url = 'https://router.project-osrm.org/route/v1/' + profile + '/' +
+        origin.lon.toFixed(6) + ',' + origin.lat.toFixed(6) + ';' +
+        dest.lon.toFixed(6) + ',' + dest.lat.toFixed(6) +
+        '?overview=full&geometries=geojson&steps=true';
+      var json = await fetchWithTimeout(url, 7000, routeAbortCtrl ? routeAbortCtrl.signal : undefined);
+      if (seq !== routeSeq) return null;
+      var routeObj = json && json.code === 'Ok' && Array.isArray(json.routes) && json.routes[0];
+      if (!routeObj || !routeObj.geometry || !Array.isArray(routeObj.geometry.coordinates) || routeObj.geometry.coordinates.length < 2) {
+        throw new Error('无陆路连通路线');
+      }
+      var distM = Number(routeObj.distance) || Math.round(straightKm * 1000);
+      var durS = GEO
+        ? GEO.estimateRealisticDurationSec(distM, mode, routeObj.duration)
+        : Math.max(60, Math.round(mode === 'foot' ? (distM / 1.25) : (routeObj.duration || distM / 9)));
+      var rawSteps = (routeObj.legs && routeObj.legs[0] && Array.isArray(routeObj.legs[0].steps)) ? routeObj.legs[0].steps : [];
+      var zhSteps = rawSteps.map(function (st) {
+        return GEO ? GEO.formatRouteStepZh(st) : String(st.name || '沿路前行');
+      }).filter(Boolean);
+
+      state.route = {
+        dest: dest,
+        mode: mode,
+        coords: routeObj.geometry.coordinates,
+        distanceMeters: distM,
+        durationSec: durS,
+        steps: zhSteps.slice(0, 40),
+        sourceLabel: mode === 'foot' ? 'OSRM 真实步行路线' : 'OSRM 真实驾车路网',
+        note: mode === 'foot' ? '按 4.5 km/h 步速校准' : '',
+        stepsOpen: false
+      };
+      state.routeLoading = false;
+      applyDestinationPin();
+      updateRouteLayers();
+      renderRouteCard();
+      fitRouteBounds(state.route.coords);
+      return state.route;
+    } catch (err) {
+      if (seq !== routeSeq) return null;
+      state.route = buildFlightFallback('跨海或路网暂不可达，已切航线');
+      state.routeLoading = false;
+      applyDestinationPin();
+      updateRouteLayers();
+      renderRouteCard();
+      fitRouteBounds(state.route.coords);
+      return state.route;
+    }
   }
 
   function fillSimInput(txt, label) {
@@ -2412,8 +3414,8 @@ function bootApp() {
     if (!IMG_GEN && !cfg) return '生图接口未加载';
     cfg = cfg || (IMG_GEN ? IMG_GEN.getConfig() : null);
     if (!cfg) return '生图接口未加载';
-    if (cfg.provider === 'zhihuiji') return '🎨 智绘姬';
-    return '🍌 ' + ((cfg.banana && cfg.banana.model) || 'Banana未选模型');
+    if (cfg.provider === 'zhihuiji') return '智绘姬';
+    return ((cfg.banana && cfg.banana.model) || 'Banana 未选模型');
   }
 
   function getTextModelBadge(cfg) {
@@ -2421,9 +3423,9 @@ function bootApp() {
     if (!cfg || !cfg.textModel) return '直出';
     if (!cfg.textModel.enabled) return '直出';
     if (IMG_GEN && typeof IMG_GEN.isTextModelConfigured === 'function' && IMG_GEN.isTextModelConfigured(cfg)) {
-      return '🧠 ' + cfg.textModel.model;
+      return cfg.textModel.model;
     }
-    return '🧠 文本模型待配置';
+    return '文本模型待配置';
   }
 
   function getProviderLabel(cfg) {
@@ -2443,7 +3445,7 @@ function bootApp() {
     if (res.usedNativeSearch) badges.push('模型原生联网');
     if (res.usedPublicSearch) badges.push('地理/百科检索');
     if (res.nativeSearchFallback) badges.push('原生联网已自动降级');
-    var head = '🌐 文本模型已联网考据' + (res.model ? ('（' + res.model + '）') : '') + (badges.length ? (' · ' + badges.join(' + ')) : '');
+    var head = '文本模型已联网考据' + (res.model ? ('（' + res.model + '）') : '') + (badges.length ? (' · ' + badges.join(' + ')) : '');
     var noteHtml = res.researchNote ? ('<div class="slot-research-note">' + escHtml(res.researchNote) + '</div>') : '';
     var srcList = Array.isArray(res.sources) ? res.sources : [];
     var srcHtml = srcList.length
@@ -2533,8 +3535,8 @@ function bootApp() {
       var cfg = IMG_GEN.getConfig();
       var hasRes = state.panoPlace && state.slotResearched[state.panoPlace.id];
       genBtn.textContent = (cfg.textModel && cfg.textModel.enabled && !hasRes)
-        ? '✦ 联网编词并生成 2.5D（日图）'
-        : '✦ 生成 2.5D 实景（日图）';
+        ? '联网编词并生成 2.5D（日图）'
+        : '生成 2.5D 实景（日图）';
     }
     if (!panoBusy && state.panoMode === 'SLOT') {
       var stEl = document.getElementById('slot-gen-status');
@@ -2551,16 +3553,16 @@ function bootApp() {
     var textOn = Boolean(cfg.textModel && cfg.textModel.enabled);
     var textReady = typeof IMG_GEN.isTextModelConfigured === 'function' ? IMG_GEN.isTextModelConfigured(cfg) : false;
     if (textOn && !textReady) {
-      return { text: '还差文本模型配置：请点「⚙ 配置模型与接口 → 🧠 文本模型」填写地址、Key 并拉取模型（可一键复用 Banana 地址与 Key）。', kind: '' };
+      return { text: '还差文本模型配置：请点「配置模型与接口 → 文本模型」填写地址、Key 并拉取模型（可一键复用 Banana 地址与 Key）。', kind: '' };
     }
     if (cfg.provider === 'banana') {
       if (!cfg.banana.baseUrl || !cfg.banana.apiKey) {
-        return { text: '还差 Banana 接口地址或 API Key。点「⚙ 配置模型与接口」补齐后，再回来生成。', kind: '' };
+        return { text: '还差 Banana 接口地址或 API Key。点「配置模型与接口」补齐后，再回来生成。', kind: '' };
       }
       if (textOn) {
         return { text: '链路已就绪：点击生成后，先由文本模型（' + cfg.textModel.model + '）联网搜索并编词，再交给 Banana（' + cfg.banana.model + '）出图。', kind: '' };
       }
-      return { text: '已选 ' + getImageProviderLabel(cfg) + '。点「✦ 生成 2.5D 实景（日图）」开始绘制。', kind: '' };
+      return { text: '已选 ' + getImageProviderLabel(cfg) + '。点「生成 2.5D 实景（日图）」开始绘制。', kind: '' };
     }
     if (textOn) {
       return { text: '链路已就绪：先由文本模型（' + cfg.textModel.model + '）联网搜索编词，再交给智绘姬出图。', kind: '' };
@@ -2583,7 +3585,7 @@ function bootApp() {
       '<div style="font-size:11.5px;line-height:1.55;color:#cbd5e1;">这里还没有 2.5D 实景。点生成后会先由文本模型按地点与名称联网搜索并编写提示词，再交给生图模型出图并保存在本设备。</div>' +
       '<div class="pano-poi-actions">' +
         '<button type="button" class="pano-mini-btn active" id="slot-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
-        '<button type="button" class="pano-mini-btn" id="slot-quick-gen">✦ 生成 2.5D 实景</button>' +
+        '<button type="button" class="pano-mini-btn" id="slot-quick-gen">生成 2.5D 实景</button>' +
       '</div>';
     var pf = document.getElementById('slot-prefill');
     if (pf) pf.addEventListener('click', function () {
@@ -2608,7 +3610,7 @@ function bootApp() {
     var textOn = Boolean(cfg && cfg.textModel && cfg.textModel.enabled);
     var resRec = state.slotResearched[place.id] || null;
     var resHtml = buildResearchBoxHtml(resRec);
-    var primaryBtnText = (textOn && !resRec) ? '✦ 联网编词并生成 2.5D（日图）' : '✦ 生成 2.5D 实景（日图）';
+    var primaryBtnText = (textOn && !resRec) ? '联网编词并生成 2.5D（日图）' : '生成 2.5D 实景（日图）';
 
     panoSlotLayer.innerHTML =
       '<div class="slot-inner"><section class="slot-card" aria-label="2.5D 实景待绘槽位">' +
@@ -2619,13 +3621,13 @@ function bootApp() {
         '<button type="button" class="slot-channel-btn" id="slot-channel-pill">当前出图链路：' + escHtml(getProviderLabel()) + ' · 点击配置</button>' +
         '<div class="slot-prompt-head">' +
           '<label class="slot-label" for="slot-prompt">英文 2.5D 提示词（出图前自动联网编词，也可先试编微调）</label>' +
-          '<button type="button" class="slot-mini-btn" id="slot-research-btn">🌐 仅联网搜图编词</button>' +
+          '<button type="button" class="slot-mini-btn" id="slot-research-btn">仅联网搜图编词</button>' +
         '</div>' +
         '<div class="slot-research-box' + (resHtml ? '' : ' is-hidden') + '" id="slot-research-box" aria-live="polite">' + resHtml + '</div>' +
         '<textarea class="slot-prompt" id="slot-prompt" spellcheck="false" autocomplete="off">' + escHtml(state.slotPrompts[place.id]) + '</textarea>' +
         '<div class="slot-primary-row">' +
           '<button type="button" class="slot-primary-btn" id="slot-gen-day">' + escHtml(primaryBtnText) + '</button>' +
-          '<button type="button" class="slot-secondary-btn" id="slot-open-cfg">⚙ 配置模型与接口</button>' +
+          '<button type="button" class="slot-secondary-btn" id="slot-open-cfg">配置模型与接口</button>' +
         '</div>' +
         '<div class="slot-status' + (hint.kind ? ' is-' + hint.kind : '') + '" id="slot-gen-status" role="status" aria-live="polite">' + escHtml(hint.text) + '</div>' +
         '<div class="slot-demo-row">' +
@@ -2976,10 +3978,10 @@ function bootApp() {
   function renderCustomPoiCard(place, record) {
     var hasRealNight = Boolean(record && record.nightImage);
     var hintHtml = hasRealNight ? '' :
-      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">现在只有日图，夜晚先用冷色光影模拟。点「🌙 生成像素锁位夜图」，会以这张日图为参考生成真夜景。</div>' +
-      '<button type="button" class="pano-mini-btn active" id="pano-hint-gen-night">🌙 生成像素锁位夜图</button>';
+      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">现在只有日图，夜晚先用冷色光影模拟。点「生成像素锁位夜图」，会以这张日图为参考生成真夜景。</div>' +
+      '<button type="button" class="pano-mini-btn active" id="pano-hint-gen-night">生成像素锁位夜图</button>';
     var researchHtml = (record && record.researchNote)
-      ? '<div style="font-size:11px;line-height:1.45;color:#86efac;padding:4px 7px;border-radius:7px;background:rgba(11,24,20,0.62);border:1px solid rgba(134,239,172,0.28);">🌐 考据：' + escHtml(record.researchNote) + '</div>'
+      ? '<div style="font-size:11px;line-height:1.45;color:#86efac;padding:4px 7px;border-radius:7px;background:rgba(11,24,20,0.62);border:1px solid rgba(134,239,172,0.28);">考据：' + escHtml(record.researchNote) + '</div>'
       : '';
     panoPoiCard.innerHTML =
       '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
@@ -2990,7 +3992,7 @@ function bootApp() {
         '<button type="button" class="pano-mini-btn active" id="custom-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
       '</div>' +
       '<div class="slot-status" id="custom-gen-status" role="status" aria-live="polite" style="min-height:0;padding:5px 8px;font-size:11px;">' +
-        (hasRealNight ? '日图与真夜图都已保存在本地，可自由放大或点顶栏「🔄 重绘」。' : '日图已保存在本地；可继续生成夜图或重绘。') +
+        (hasRealNight ? '日图与真夜图都已保存在本地，可自由放大或点顶栏「重绘」。' : '日图已保存在本地；可继续生成夜图或重绘。') +
       '</div>';
     var pf = document.getElementById('custom-prefill');
     if (pf) pf.addEventListener('click', function () {
@@ -3009,7 +4011,7 @@ function bootApp() {
     }
     var cfg = IMG_GEN.getConfig();
     if (!IMG_GEN.isTextModelConfigured(cfg)) {
-      setSlotStatus('请先配置文本模型接口（点「⚙ 配置模型与接口 → 🧠 文本模型」填写地址、Key 并拉取模型）。', 'error');
+      setSlotStatus('请先配置文本模型接口（点「配置模型与接口 → 文本模型」填写地址、Key 并拉取模型）。', 'error');
       return;
     }
     var token = ++state.slotOpenToken;
@@ -3036,7 +4038,7 @@ function bootApp() {
       if (promptEl) promptEl.value = res.prompt;
       updateSlotResearchBox(place.id);
       refreshSlotChannelPill();
-      setSlotStatus('✅ 文本模型已联网考据并写好 2.5D 提示词！你可以微调后直接点「✦ 生成 2.5D 实景（日图）」。', 'ok');
+      setSlotStatus('文本模型已联网考据并写好 2.5D 提示词，可微调后点「生成 2.5D 实景（日图）」。', 'ok');
     } catch (err) {
       setPanoActionBusy(false);
       if (token === state.slotOpenToken) setSlotStatus('联网编词没有成功：' + ((err && err.message) || err), 'error');
@@ -3054,7 +4056,7 @@ function bootApp() {
 
     if (textOn && !alreadyResearched) {
       if (!IMG_GEN.isTextModelConfigured(cfg)) {
-        setSlotStatus('请先配置文本模型接口：点「⚙ 配置模型与接口 → 🧠 文本模型」填写地址、Key 并拉取模型（或关闭自动编词开关后再直出）。', 'error');
+        setSlotStatus('请先配置文本模型接口：点「配置模型与接口 → 文本模型」填写地址、Key 并拉取模型（或关闭自动编词开关后再直出）。', 'error');
         return;
       }
     } else if (!prompt) {
@@ -3387,7 +4389,82 @@ function bootApp() {
     zoomPanoAt(e.clientX, e.clientY, state.panoCam.scale * (e.deltaY < 0 ? 1.16 : 0.86));
   }, { passive: false });
 
-  // ==================== 城市菜单 / 搜索 / 收藏悬浮弹层 ====================
+  // ==================== 城市菜单 / 全球联网搜索 / 收藏悬浮弹层 ====================
+  var onlineSearchTimer = 0;
+  var onlineSearchAbort = null;
+  var onlineSearchSeq = 0;
+
+  function toSearchTargetPlace(item) {
+    if (item.place) return item.place;
+    var nearC = item.cityId && CITIES[item.cityId] ? CITIES[item.cityId] : findNearestCity(item.lon, item.lat, 1.2);
+    return {
+      id: item.id,
+      isSearchResult: true,
+      name: item.name,
+      country: nearC ? nearC.country : 'GLOBAL',
+      cityId: nearC ? nearC.id : null,
+      zone: item.sub || item.displayName || '全球地点',
+      lon: item.lon,
+      lat: item.lat,
+      zoom: item.zoom || 13.8,
+      summary: (item.kind === 'online' ? '全球联网检索地点：' : '离线地理索引地点：') + (item.displayName || item.sub || item.name) + '。可直接查看线路、规划驾车/步行/航线或预填前往行动。',
+      actions: [{ label: '前往「' + item.name + '」', text: '我沿着地图指引前往' + item.name + '，打算在附近转转看看最新动向。' }]
+    };
+  }
+
+  async function runOnlineGlobalSearch(keyword) {
+    var kw = String(keyword || '').trim();
+    if (kw.length < 2) {
+      state.onlineSearchQuery = kw;
+      state.onlineSearchLoading = false;
+      state.onlineSearchError = '';
+      state.onlineSearchResults = [];
+      if (state.popoverMode === 'search') renderPopover();
+      return [];
+    }
+    if (onlineSearchAbort) { try { onlineSearchAbort.abort(); } catch (_e) {} }
+    onlineSearchAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var seq = ++onlineSearchSeq;
+    state.onlineSearchQuery = kw;
+    state.onlineSearchLoading = true;
+    state.onlineSearchError = '';
+    if (state.popoverMode === 'search') renderPopover();
+    try {
+      var cached = readGeoCache('search:' + kw);
+      var rows = Array.isArray(cached) ? cached : await fetchPublicGeocodeList(kw, 6, onlineSearchAbort ? onlineSearchAbort.signal : undefined);
+      if (seq !== onlineSearchSeq) return [];
+      if (!cached && rows.length) writeGeoCache('search:' + kw, rows);
+      state.onlineSearchResults = rows;
+      state.onlineSearchLoading = false;
+      state.onlineSearchError = rows.length ? '' : '未查到更多联网匹配';
+      if (state.popoverMode === 'search') renderPopover();
+      return rows;
+    } catch (err) {
+      if (seq !== onlineSearchSeq) return [];
+      state.onlineSearchLoading = false;
+      state.onlineSearchError = '联网检索暂不可用，已展示离线结果';
+      if (state.popoverMode === 'search') renderPopover();
+      return [];
+    }
+  }
+
+  function scheduleOnlineGlobalSearch(immediate) {
+    clearTimeout(onlineSearchTimer);
+    var kw = searchInput.value.trim();
+    if (kw.length < 2) {
+      state.onlineSearchQuery = kw;
+      state.onlineSearchLoading = false;
+      state.onlineSearchResults = [];
+      state.onlineSearchError = '';
+      return;
+    }
+    if (immediate) {
+      runOnlineGlobalSearch(kw);
+    } else {
+      onlineSearchTimer = setTimeout(function () { runOnlineGlobalSearch(kw); }, 350);
+    }
+  }
+
   function closePopover() { state.popoverMode = null; popoverPanel.classList.remove('is-open'); document.getElementById('btn-fav-menu').classList.remove('is-on'); }
   function openPopover(mode) {
     state.popoverMode = mode;
@@ -3407,11 +4484,11 @@ function bootApp() {
       ];
       var intlMetros = ['tokyo', 'newyork', 'paris', 'london', 'dubai', 'singapore', 'seoul'];
       popoverPanel.innerHTML =
-        '<div class="pop-head"><span>中国 10 城直达（全含 3+ 地标与 2.5D 实景）</span><button type="button" class="pop-chip is-gold" id="pop-to-globe">🌍 返回地球仪</button></div>' +
+        '<div class="pop-head"><span>中国 10 城直达（含 2.5D 实景）</span><button type="button" class="pop-chip is-gold" id="pop-to-globe">' + icoSvg('globe', 'is-sm') + '<span>返回地球仪</span></button></div>' +
         '<div class="pop-grid">' + cnCities.map(function (it) {
           return '<button type="button" class="pop-chip" data-pop-city="' + it.id + '">' + escHtml(CITIES[it.id].name) + ' · ' + it.tag + '</button>';
         }).join('') + '</div>' +
-        '<div class="pop-head"><span>国际 7 大名城（每城 3 景独立 2.5D 实景）</span></div>' +
+        '<div class="pop-head"><span>国际 7 大名城（每城 3 景独立 2.5D）</span></div>' +
         '<div class="pop-grid">' + intlMetros.map(function (cid) {
           return '<button type="button" class="pop-chip" data-pop-city="' + cid + '">' + escHtml(CITIES[cid].name) + ' · 3景</button>';
         }).join('') + '</div>' +
@@ -3425,31 +4502,107 @@ function bootApp() {
       return;
     }
 
-    var kw = searchInput.value.trim().toLowerCase();
-    var list = state.popoverMode === 'fav'
-      ? PLACES.filter(function (p) { return state.favorites.indexOf(p.id) >= 0; })
-      : PLACES.filter(function (p) {
-          if (!kw) return true;
-          var c = CITIES[p.cityId], co = COUNTRY_MAP[p.country];
-          var hay = [p.name, p.zone, p.summary, c ? c.name : '', co ? co.name : ''].join(' ').toLowerCase();
-          return hay.indexOf(kw) >= 0;
-        }).slice(0, 14);
+    if (state.popoverMode === 'fav') {
+      var favList = PLACES.filter(function (p) { return state.favorites.indexOf(p.id) >= 0; });
+      popoverPanel.innerHTML =
+        '<div class="pop-head"><span>已收藏地标（' + favList.length + '）</span></div>' +
+        '<div class="pop-list">' + (favList.map(function (p) {
+          return '<div class="pop-row" data-fav-place="' + escHtml(p.id) + '">' +
+            '<div class="pop-row-main"><div class="pop-row-title">' + escHtml(p.name) + '</div><div class="pop-row-sub">' + escHtml(p.zone) + '</div></div>' +
+            '<div class="pop-row-acts"><button type="button" class="pop-route-btn" data-fav-route="' + escHtml(p.id) + '">' + icoSvg('route', 'is-sm') + '<span>路线</span></button>' +
+            '<span class="pop-badge">' + (get25dTarget(p) ? '2.5D' : '直飞') + '</span></div>' +
+          '</div>';
+        }).join('') || '<div class="pop-status">暂无收藏地标</div>') + '</div>';
+      popoverPanel.querySelectorAll('[data-fav-place]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var target = PLACES.find(function (p) { return p.id === el.getAttribute('data-fav-place'); });
+          if (!target) return;
+          selectPlace(target, false);
+          flyToPlace(target, get25dTarget(target) ? 15.0 : 14.8);
+        });
+      });
+      popoverPanel.querySelectorAll('[data-fav-route]').forEach(function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var target = PLACES.find(function (p) { return p.id === btn.getAttribute('data-fav-route'); });
+          if (target) planRouteTo(target);
+        });
+      });
+      return;
+    }
+
+    // 搜索模式：即时离线索引 + 联网全球检索
+    var rawKw = searchInput.value.trim();
+    var offlineItems = [];
+    if (!rawKw) {
+      offlineItems = PLACES.slice(0, 8).map(function (p) {
+        return { kind: 'curated', id: p.id, name: p.name, sub: p.zone, lon: p.lon, lat: p.lat, cityId: p.cityId, zoom: 14.4, place: p };
+      });
+    } else if (GEO && typeof GEO.searchOfflineGeo === 'function') {
+      offlineItems = GEO.searchOfflineGeo(rawKw, PLACES, CITIES, 8);
+    } else {
+      var lkw = rawKw.toLowerCase();
+      offlineItems = PLACES.filter(function (p) {
+        var c = CITIES[p.cityId], co = COUNTRY_MAP[p.country];
+        return [p.name, p.zone, p.summary, c ? c.name : '', co ? co.name : ''].join(' ').toLowerCase().indexOf(lkw) >= 0;
+      }).slice(0, 8).map(function (p) {
+        return { kind: 'curated', id: p.id, name: p.name, sub: p.zone, lon: p.lon, lat: p.lat, cityId: p.cityId, zoom: 14.4, place: p };
+      });
+    }
+
+    var onlineItems = (rawKw && state.onlineSearchQuery === rawKw && Array.isArray(state.onlineSearchResults))
+      ? state.onlineSearchResults.filter(function (cand) {
+          return !offlineItems.some(function (o) {
+            return o.name === cand.name || haversineKm(o.lon, o.lat, cand.lon, cand.lat) < 0.4;
+          });
+        })
+      : [];
+
+    var combined = offlineItems.concat(onlineItems);
+    var statusText = !rawKw
+      ? '输入任意城市、区县、商圈或地标，回车可立即联网搜索'
+      : (state.onlineSearchLoading
+          ? '正在联网检索全球地点…'
+          : (onlineItems.length ? ('已补充 ' + onlineItems.length + ' 条全球在线地点') : (state.onlineSearchError || '支持全球任意地点检索与线路规划')));
+
+    function renderRowHtml(it, idx) {
+      var badgeTxt = it.kind === 'curated'
+        ? (get25dTarget(it.place) ? '2.5D' : '精选')
+        : (it.kind === 'online' ? '在线' : (it.kind === 'district' ? '区县' : '城市'));
+      return '<div class="pop-row" data-sidx="' + idx + '">' +
+        '<div class="pop-row-main"><div class="pop-row-title">' + escHtml(it.name) + '</div><div class="pop-row-sub">' + escHtml(it.sub || '') + '</div></div>' +
+        '<div class="pop-row-acts">' +
+          '<button type="button" class="pop-route-btn" data-sroute="' + idx + '">' + icoSvg('route', 'is-sm') + '<span>路线</span></button>' +
+          '<span class="pop-badge">' + escHtml(badgeTxt) + '</span>' +
+        '</div>' +
+      '</div>';
+    }
 
     popoverPanel.innerHTML =
-      '<div class="pop-head"><span>' + (state.popoverMode === 'fav' ? '已收藏地标（' + list.length + '）' : '全球地点检索（' + list.length + '）') + '</span></div>' +
-      '<div class="pop-list">' + (list.map(function (p) {
-        return '<div class="pop-row" data-pop-place="' + escHtml(p.id) + '">' +
-          '<div><div class="pop-row-title">' + escHtml(p.name) + '</div><div class="pop-row-sub">' + escHtml(p.zone) + '</div></div>' +
-          '<span class="pop-badge">' + (get25dTarget(p) ? '2.5D实景' : '直飞') + '</span>' +
-        '</div>';
-      }).join('') || '<div style="font-size:12px;color:var(--text-muted);padding:10px 0;text-align:center;">暂无匹配地点</div>') + '</div>';
+      '<div class="pop-head"><span>全球地点检索（' + combined.length + '）</span>' +
+        (rawKw.length >= 2 ? '<button type="button" class="pop-chip" id="pop-online-now">联网搜索</button>' : '') +
+      '</div>' +
+      '<div class="pop-list">' + (combined.map(renderRowHtml).join('') || '<div class="pop-status">暂无离线匹配，按回车或点「联网搜索」查全球坐标</div>') + '</div>' +
+      '<div class="pop-status"><span>' + escHtml(statusText) + '</span></div>';
 
-    popoverPanel.querySelectorAll('[data-pop-place]').forEach(function (el) {
+    var onNow = document.getElementById('pop-online-now');
+    if (onNow) onNow.addEventListener('click', function () { scheduleOnlineGlobalSearch(true); });
+
+    popoverPanel.querySelectorAll('[data-sidx]').forEach(function (el) {
       el.addEventListener('click', function () {
-        var target = PLACES.find(function (p) { return p.id === el.getAttribute('data-pop-place'); });
-        if (!target) return;
-        selectPlace(target, false);
-        flyToPlace(target, get25dTarget(target) ? 15.0 : 14.8);
+        var it = combined[Number(el.getAttribute('data-sidx'))];
+        if (!it) return;
+        var target = toSearchTargetPlace(it);
+        selectPlace(target, !it.place);
+        flyToPlace(target, it.place ? (get25dTarget(it.place) ? 15.0 : 14.6) : (it.zoom || 13.8));
+      });
+    });
+    popoverPanel.querySelectorAll('[data-sroute]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var it = combined[Number(btn.getAttribute('data-sroute'))];
+        if (!it) return;
+        planRouteTo(toSearchTargetPlace(it));
       });
     });
   }
@@ -3622,7 +4775,7 @@ function bootApp() {
     });
     var testBtn = document.getElementById('btn-imggen-test');
     if (testBtn) {
-      testBtn.textContent = tab === 'textModel' ? '🧪 测试文本接口' : '🧪 测试连通';
+      testBtn.textContent = tab === 'textModel' ? '测试文本接口' : '测试连通';
     }
     if (persistProvider && (tab === 'banana' || tab === 'zhihuiji') && IMG_GEN) {
       try {
@@ -3745,7 +4898,7 @@ function bootApp() {
     var btn = document.getElementById(isText ? 'btn-fetch-text-models' : 'btn-fetch-banana-models');
     var inputEl = document.getElementById(isText ? 'cfg-text-model' : 'cfg-banana-model');
     if (btn) btn.disabled = true;
-    setImgGenStatus('⏳ 正在拉取' + (isText ? '文本模型' : ' Banana ') + '可用模型列表，请稍候…', '');
+    setImgGenStatus('正在拉取' + (isText ? '文本模型' : ' Banana ') + '可用模型列表，请稍候…', '');
     try {
       var draft = collectImgGenDraft();
       var res = await IMG_GEN.fetchModels(target, draft);
@@ -3769,7 +4922,7 @@ function bootApp() {
       var recHint = (!isText && res.recommended && res.recommended.length)
         ? ('（其中 ' + res.recommended.length + ' 个推荐生图模型已置顶）')
         : '';
-      setImgGenStatus('✅ 拉取成功：共获取 ' + res.total + ' 个模型' + recHint + '，请从下拉列表选择。', 'ok');
+      setImgGenStatus('拉取成功：共获取 ' + res.total + ' 个模型' + recHint + '，请从下拉列表选择。', 'ok');
     } catch (err) {
       setImgGenStatus('拉取模型失败：' + ((err && err.message) || err), 'error');
     } finally {
@@ -3846,7 +4999,7 @@ function bootApp() {
       document.getElementById('cfg-banana-timeout').value = saved.banana.timeoutSec;
       document.getElementById('cfg-zhj-timeout').value = saved.zhihuiji.timeoutSec;
       document.getElementById('cfg-text-timeout').value = saved.textModel.timeoutSec;
-      setImgGenStatus('✅ 全部配置已保存，当前链路：' + getProviderLabel(saved) + '。', 'ok');
+      setImgGenStatus('全部配置已保存，当前链路：' + getProviderLabel(saved) + '。', 'ok');
       return saved;
     } catch (err) {
       setImgGenStatus('保存没有成功：' + ((err && err.message) || err), 'error');
@@ -3862,7 +5015,7 @@ function bootApp() {
     var btn = document.getElementById('btn-imggen-test');
     if (btn) btn.disabled = true;
     var tab = imggenActiveTab;
-    setImgGenStatus('⏳ 正在测试' + (tab === 'textModel' ? '文本模型接口' : '生图通道') + '连通，请稍候…', '');
+    setImgGenStatus('正在测试' + (tab === 'textModel' ? '文本模型接口' : '生图通道') + '连通，请稍候…', '');
     try {
       var result = await IMG_GEN.testConnection(collectImgGenDraft(), tab);
       if (result && Array.isArray(result.models) && result.models.length) {
@@ -3928,7 +5081,7 @@ function bootApp() {
     document.getElementById('cfg-text-base-url').value = bUrl;
     document.getElementById('cfg-text-api-key').value = bKey;
     document.getElementById('cfg-text-st-proxy').checked = bProxy;
-    setImgGenStatus('📋 已从 Banana 复制接口地址、API Key 与代理设置，请点击「🔄 拉取模型」选择文本模型后保存。', 'ok');
+    setImgGenStatus('已从 Banana 复制接口地址、API Key 与代理设置，请点击「拉取模型」选择文本模型后保存。', 'ok');
   });
   document.querySelectorAll('[data-model-chip]').forEach(function (chip) {
     chip.addEventListener('click', function () {
@@ -3964,7 +5117,19 @@ function bootApp() {
     if (state.popoverMode === 'fav') closePopover(); else openPopover('fav');
   });
   searchInput.addEventListener('focus', function () { openPopover('search'); });
-  searchInput.addEventListener('input', function () { openPopover('search'); });
+  searchInput.addEventListener('input', function () {
+    openPopover('search');
+    scheduleOnlineGlobalSearch(false);
+  });
+  searchInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      openPopover('search');
+      scheduleOnlineGlobalSearch(true);
+    } else if (e.key === 'Escape') {
+      closePopover();
+    }
+  });
 
   document.querySelectorAll('[data-cat]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -3988,7 +5153,9 @@ function bootApp() {
     state.pureZh = !state.pureZh;
     var btn = document.getElementById('btn-pure-zh');
     btn.classList.toggle('is-on', state.pureZh);
-    btn.textContent = state.pureZh ? '中 纯中文' : '中/英 双语';
+    var sp = btn.querySelector('span');
+    if (sp) sp.textContent = state.pureZh ? '纯中文' : '中英双语';
+    else btn.textContent = state.pureZh ? '纯中文' : '中英双语';
     applyThemeAndLayers(true);
   });
   var btnAmapFb = document.getElementById('btn-amap-fallback');
@@ -4018,11 +5185,12 @@ function bootApp() {
 
   document.getElementById('btn-zoom-in').addEventListener('click', function () { stopAutoSpin(); map.zoomIn({ duration: 300 }); });
   document.getElementById('btn-zoom-out').addEventListener('click', function () { stopAutoSpin(); map.zoomOut({ duration: 300 }); });
-  document.getElementById('btn-locate-home').addEventListener('click', function () { flyToCity('shanghai'); });
+  document.getElementById('btn-locate-home').addEventListener('click', function () { focusOnLiveUser({ instant: false, force: true }); });
   document.getElementById('btn-close-preview').addEventListener('click', function () {
     state.selectedPlace = null;
     if (nativePinMarker) { nativePinMarker.remove(); nativePinMarker = null; }
     previewCard.classList.add('is-hidden');
+    if (state.route && routeCard) routeCard.classList.remove('is-hidden');
     syncPreviewAvoidance();
     refreshMarkers();
   });
@@ -4085,6 +5253,16 @@ function bootApp() {
   // 自动化校验与截图控制接口
   window.__SHN_GLOBE_API__ = {
     isReady: function () { return Boolean(map && map.isStyleLoaded()); },
+    ingestHostSync: function (msg) { return ingestHostSync(msg); },
+    focusOnLiveUser: function (opts) { return focusOnLiveUser(opts); },
+    openLiveUserCard: function () { return openLiveUserCard(false); },
+    planRouteTo: function (dest, mode) { return planRouteTo(dest, mode); },
+    clearRoute: function () { return clearRoute(); },
+    runOnlineSearch: function (kw) {
+      searchInput.value = String(kw || '');
+      openPopover('search');
+      return runOnlineGlobalSearch(kw);
+    },
     setView: function (opts) {
       stopAutoSpin();
       if (opts.closePano) close25dPanorama();
@@ -4182,6 +5360,21 @@ function bootApp() {
         globeOverlapCount: globeMeta.overlaps,
         globeCityIds: globeMeta.cityIds.slice(),
         livePlayerCityId: state.livePlayerCityId,
+        liveLocText: state.liveLocText,
+        liveDisplayLabel: state.liveResolved ? state.liveResolved.displayLabel : '',
+        liveSource: state.liveResolved ? state.liveResolved.source : '',
+        liveGranularity: state.liveResolved ? state.liveResolved.granularity : '',
+        liveZoom: state.liveResolved ? state.liveResolved.zoom : null,
+        liveCoords: state.liveResolved ? [state.liveResolved.lon, state.liveResolved.lat] : null,
+        hasLiveUserMarker: Boolean(liveUserMarker && document.getElementById('shn-live-user-marker')),
+        hasLiveUserRing: Boolean(map.getLayer('shn-live-user-ring-line')),
+        routeActive: Boolean(state.route),
+        routeMode: state.route ? state.route.mode : null,
+        routeDistanceMeters: state.route ? state.route.distanceMeters : 0,
+        routeDurationSec: state.route ? state.route.durationSec : 0,
+        routeStepCount: state.route && Array.isArray(state.route.steps) ? state.route.steps.length : 0,
+        hasRouteLayer: Boolean(map.getLayer('shn-route-core')),
+        onlineSearchCount: Array.isArray(state.onlineSearchResults) ? state.onlineSearchResults.length : 0,
         liveAllAssetsCount: state.liveAllAssetsCount,
         liveAllNpcsCount: state.liveAllNpcsCount,
         useAmapRoads: state.useAmapRoads,
@@ -4210,6 +5403,7 @@ function bootApp() {
       };
     }
   };
+  window.__SHN_MAP_DEBUG__ = window.__SHN_GLOBE_API__;
 }
 </script>
 </body>

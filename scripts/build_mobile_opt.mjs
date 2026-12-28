@@ -13,6 +13,7 @@ const DATA_FILES = [
   'data/world_atlas_data.js',
   'data/modern_4level_data.js',
   'data/global_25d_scenes.js',
+  'data/cn_global_geo_index.js',
   'data/obsidian_vector_styles.js'
 ];
 
@@ -48,7 +49,8 @@ const srcDir = path.join(ROOT, 'assets');
 const dstDir = path.join(ROOT, 'assets_m');
 fs.mkdirSync(dstDir, { recursive: true });
 const webps = fs.readdirSync(srcDir).filter(f => f.endsWith('.webp')).sort();
-const todo = webps;
+const forceRegen = process.argv.includes('--regen-webp');
+const todo = forceRegen ? webps : webps.filter(f => !fs.existsSync(path.join(dstDir, f)));
 console.log(`Mobile 720p WebP assets: total=${webps.length}, toGenerate=${todo.length}`);
 
 if (todo.length > 0) {
