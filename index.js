@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.7 独立全屏云端脚本（Z16.5 街区卫星默认视野 + 三层实景视觉锚定生图 + 实时玩家定位与全球路线）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.7）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.8 独立全屏云端脚本（Z16.5 街区卫星默认视野 + 三层实景视觉锚定生图 + 自绘实景精简卡片与默认昼模式）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.8）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.7/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.7/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.8/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.8/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.7';
+  var VERSION = 'v1.0.8';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';

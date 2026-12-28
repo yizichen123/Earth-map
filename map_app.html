@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <!--SHN_EARTH_BOOT-->
-<title>万界神豪 · 都市地图 v1.0.7</title>
+<title>万界神豪 · 都市地图 v1.0.8</title>
 <link id="maplibre-css" rel="stylesheet" href="https://gcore.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://testingcf.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css';" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -950,6 +950,7 @@
   }
   .slot-status.is-ok { color: #bbf7d0; border-color: rgba(74, 222, 128, 0.42); }
   .slot-status.is-error { color: #fecaca; border-color: rgba(248, 113, 113, 0.5); }
+  .slot-status:empty { display: none; }
   .pano-poi-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .pano-pin {
     transform: translate(-50%, -50%) scale(var(--pano-pin-inv, 1)); transform-origin: center center;
@@ -2925,7 +2926,7 @@ function bootApp() {
       stageBanner.classList.remove('is-hidden');
       var locName = (state.liveResolved && state.liveResolved.displayLabel) || state.liveLocText;
       var locSuffix = locName ? (' · 当前：' + locName) : '';
-      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.7');
+      var emVer = (window.__SHN_EARTH_VERSION__ || 'v1.0.8');
       bannerText.textContent = '都市地图 ' + emVer + ' · 点城名飞街道 · 点角标直进 2.5D' + locSuffix;
     } else if (z < 6.4 && !state.forceSatellite) {
       stageBanner.classList.remove('is-hidden');
@@ -3592,8 +3593,6 @@ function bootApp() {
     if (gen) gen.disabled = panoBusy;
     var resBtn = document.getElementById('slot-research-btn');
     if (resBtn) resBtn.disabled = panoBusy;
-    var hint = document.getElementById('pano-hint-gen-night');
-    if (hint) hint.disabled = panoBusy;
   }
 
   function setSlotStatus(text, kind) {
@@ -4007,8 +4006,9 @@ function bootApp() {
     });
   }
 
-  function open25dCustomScene(place, record) {
+  function open25dCustomScene(place, record, options) {
     if (!place || !record || !record.dayImage) return;
+    options = options || {};
     stopAutoSpin();
     closeMobileLayers();
     state.panoLayoutScale = 1;
@@ -4024,6 +4024,7 @@ function bootApp() {
     state.panoCustom = record;
     state.panoSplit = false;
     btnPanoSplit.classList.remove('active');
+    if (!options.preserveHour) state.hour = 14;
     if (record.dayPrompt) state.slotPrompts[place.id] = record.dayPrompt;
     panoTimeBox.style.display = 'flex';
     panoSlider.min = '6'; panoSlider.max = '24'; panoSlider.step = '0.1'; panoSlider.value = String(state.hour);
@@ -4251,7 +4252,7 @@ function bootApp() {
     panoCrumb.innerHTML =
       '<span style="color:#e6c278;">自绘 2.5D 实景</span>' +
       '<span style="opacity:.45;">▸</span><span>' + escHtml(place.name) + '</span>' +
-      '<span style="opacity:.64;font-size:11px;">' + (hasRealNight ? '日 / 夜双图已就绪' : '当前只有日图 · 夜态为光影模拟') + '</span>';
+      '<span style="opacity:.64;font-size:11px;">' + (hasRealNight ? '日 / 夜双图已就绪' : '昼景实图') + '</span>';
     panoBoard.innerHTML =
       '<img class="pano-img pano-day-img" src="' + escHtml(record.dayImage) + '" alt="自绘 2.5D 日景" draggable="false"/>' +
       '<div class="pano-night-wrap"><img class="pano-img pano-night-img" src="' + escHtml(nightSrc) + '" alt="' + (hasRealNight ? '自绘 2.5D 夜景' : '模拟夜态') + '" draggable="false"/></div>' +
@@ -4260,32 +4261,18 @@ function bootApp() {
     applyPanoLighting();
   }
 
-  function renderCustomPoiCard(place, record) {
-    var hasRealNight = Boolean(record && record.nightImage);
-    var hintHtml = hasRealNight ? '' :
-      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">现在只有日图，夜晚先用冷色光影模拟。点「生成像素锁位夜图」，会以这张日图为参考生成真夜景。</div>' +
-      '<button type="button" class="pano-mini-btn active" id="pano-hint-gen-night">生成像素锁位夜图</button>';
-    var researchHtml = (record && record.researchNote)
-      ? '<div style="font-size:11px;line-height:1.45;color:#86efac;padding:4px 7px;border-radius:7px;background:rgba(11,24,20,0.62);border:1px solid rgba(134,239,172,0.28);">考据：' + escHtml(record.researchNote) + '</div>'
-      : '';
+  function renderCustomPoiCard(place) {
     panoPoiCard.innerHTML =
       '<div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#e6c278;">' + escHtml(place.name) + '</div>' +
-      '<div style="font-size:11.5px;line-height:1.5;color:#cbd5e1;">' + escHtml(place.summary || '这张 2.5D 实景由你生成，保存在当前浏览器。') + '</div>' +
-      researchHtml +
-      hintHtml +
       '<div class="pano-poi-actions">' +
         '<button type="button" class="pano-mini-btn active" id="custom-prefill">前往『' + escHtml(place.name) + '』逛逛 ↗</button>' +
       '</div>' +
-      '<div class="slot-status" id="custom-gen-status" role="status" aria-live="polite" style="min-height:0;padding:5px 8px;font-size:11px;">' +
-        (hasRealNight ? '日图与真夜图都已保存在本地，可自由放大或点顶栏「重绘」。' : '日图已保存在本地；可继续生成夜图或重绘。') +
-      '</div>';
+      '<div class="slot-status" id="custom-gen-status" role="status" aria-live="polite" style="min-height:0;padding:5px 8px;font-size:11px;"></div>';
     var pf = document.getElementById('custom-prefill');
     if (pf) pf.addEventListener('click', function () {
       var a = getFirstPlaceAction(place);
       fillSimInput(a.text, a.label);
     });
-    var hn = document.getElementById('pano-hint-gen-night');
-    if (hn) hn.addEventListener('click', generateCustomNight);
   }
 
   async function runSlotPromptResearch(place) {
@@ -4461,7 +4448,7 @@ function bootApp() {
       if (state.panoOpen && state.panoScopeId === place.id) {
         state.hour = 21.5;
         panoSlider.value = '21.5';
-        open25dCustomScene(place, saved || Object.assign({}, rec, { nightImage: res.imageData, nightPrompt: res.prompt }));
+        open25dCustomScene(place, saved || Object.assign({}, rec, { nightImage: res.imageData, nightPrompt: res.prompt }), { preserveHour: true });
         setCustomStatus('真夜图已生成并保存；可拖动昼夜滑块，或点「拉帘」左右对比。', 'ok');
       }
     } catch (err) {
