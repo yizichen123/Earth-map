@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.10 独立全屏云端脚本（MVU+正文六层融合高精度定位 + 多源屋顶级地理编码代理 + 建筑级精确 2.5D 覆盖 + 三层实景视觉锚定生图）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.10）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.11 独立全屏云端脚本（MVU反向写入联网搜索框优先定标 + 未命中回退离线 + 正文六层融合 + 建筑级精确 2.5D 覆盖）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.11）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.10/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.10/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.11/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.11/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.10';
+  var VERSION = 'v1.0.11';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';

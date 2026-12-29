@@ -1,4 +1,4 @@
-// data/cn_global_geo_index.js — 万界神豪 · 都市地图 v1.0.10 高精度 WGS-84 地理索引、MVU+正文六层融合定位与多源候选打分引擎
+// data/cn_global_geo_index.js — 万界神豪 · 都市地图 v1.0.11 高精度 WGS-84 地理索引、反向联网搜索规划与 MVU+正文六层融合引擎
 // 同时支持浏览器（window.__SHN_GEO_INDEX__）与 Node.js（module.exports）
 (function (root) {
   'use strict';
@@ -790,9 +790,8 @@
 
     if (bestDist) {
       var residual = computeFinerResidual(geoInfo.cleanGeo, bestDist.cityName, bestDist.districtName, bestDist.matchedTok);
-      // 即便命中了商圈（biz），只要原文还指明了更具体的街道门牌/酒店/大厦/商场，依然放行联网精确屋顶定位！
-      var hasFinerClue = (bestDist.rawGran !== 'landmark' && hasFinerVenueClue(residual)) ||
-        (bestDist.rawGran === 'landmark' && ROAD_NUMBER_RE.test(residual));
+      // 哪怕命中了离线地标/商圈，只要原文后面还指明了更具体的商厦/酒店/路名/门牌（如“静安寺·久光百货”“陆家嘴·正大广场”），一律放行联网屋顶定位！
+      var hasFinerClue = hasFinerVenueClue(residual);
       var ladder = hasFinerClue ? buildGeocodeQueryLadder(txt, { cityName: bestDist.cityName, districtName: bestDist.districtName, matchedTok: bestDist.matchedTok }) : { queries: [], targetTokens: [] };
       var lbl = bestDist.rawGran === 'landmark'
         ? bestDist.name
@@ -1255,6 +1254,69 @@
     });
   }
 
+  // 反向写入联网搜索框规划器：对所有具体地点生成干净搜索框词 + 多级联网查询梯队；搜不到再安全回退离线结果
+  function buildReverseSearchPlan(rawText, resolved, ctx) {
+    ctx = ctx || {};
+    var res = resolved || {};
+    var src = String(res.source || '');
+    var raw = normalizeText(rawText);
+
+    // 显式坐标、纯占位词、名下架空资产反查不自动塞进联网搜索框
+    if (src === 'explicit_coords') {
+      return { shouldAutoSearch: false, displayQuery: '', queries: [], targetTokens: [] };
+    }
+    if (isPlaceholderLocation(raw) && src !== 'prose_anchored' && src !== 'companion_sync') {
+      return { shouldAutoSearch: false, displayQuery: '', queries: [], targetTokens: [] };
+    }
+    if (src === 'asset_link') {
+      return { shouldAutoSearch: false, displayQuery: (res.displayLabel || '').replace(/（暂定上海）/g, ''), queries: [], targetTokens: [] };
+    }
+
+    // 选出最具体的真实待查文本（若是由正文或同场角色补全的，优先查补全出的真实建筑地址）
+    var effectiveRaw = raw;
+    if (src === 'prose_anchored' && res.fusionDetail) {
+      var mP = String(res.fusionDetail).match(/：(.+)$/);
+      if (mP && mP[1]) effectiveRaw = mP[1].trim();
+    } else if (src === 'companion_sync' && res.fusionDetail) {
+      var mC = String(res.fusionDetail).match(/：(.+)$/);
+      if (mC && mC[1]) effectiveRaw = mC[1].trim();
+    }
+
+    var cityHint = String(res.cityName || '').replace(/市$/, '').trim();
+    var distHint = String(res.districtName || '').trim();
+    var geoInfo = extractCleanGeoQuery(effectiveRaw, cityHint);
+    if (!geoInfo.cleanGeo || geoInfo.isPureIndoor) {
+      return { shouldAutoSearch: false, displayQuery: '', queries: [], targetTokens: [] };
+    }
+
+    // 若清洗后只剩孤零零一个城市名（如 "上海" / "北京市"），不需要再上网查城市中心
+    var strippedCity = computeFinerResidual(geoInfo.cleanGeo, cityHint, '', '');
+    if (!strippedCity || strippedCity.length < 2) {
+      return {
+        shouldAutoSearch: false,
+        displayQuery: cityHint || geoInfo.cleanGeo,
+        queries: [],
+        targetTokens: []
+      };
+    }
+
+    var ladder = buildGeocodeQueryLadder(effectiveRaw, { cityName: cityHint, districtName: distHint });
+    var queries = ladder.queries.slice();
+    // 若原始最细实体本身 >= 4 字且具专名特征（如 "上海雷普电气有限公司"、"苏河湾万象天地"），补一枪无前缀直搜兜底
+    if (ladder.bestEntity && ladder.bestEntity.length >= 4 && queries.indexOf(ladder.bestEntity) === -1 && queries.length < 4) {
+      queries.push(ladder.bestEntity);
+    }
+
+    // 搜索框显示的干净查询词：优先完整空格分词（如 "上海 静安区 久光百货"）
+    var displayQuery = queries[0] || geoInfo.cleanGeo;
+    return {
+      shouldAutoSearch: queries.length > 0,
+      displayQuery: displayQuery,
+      queries: queries.slice(0, 4),
+      targetTokens: ladder.targetTokens || []
+    };
+  }
+
   // ==================== 5. 联网地理编码合理性护栏 + 多源候选精准打分器 ====================
   // 严格分级拦截跨区/跨城/跨洲同名误跳转（含对 history_backtrack / chat_anchor / opening_city 的同城护栏）
   function isGeocodeSanityOk(candLon, candLat, baseRes) {
@@ -1287,8 +1349,10 @@
     if (!cand || !isFinite(cand.lon) || !isFinite(cand.lat)) return { score: -9999, tier: 'invalid' };
     if (!isGeocodeSanityOk(cand.lon, cand.lat, baseRes)) return { score: -9999, tier: 'rejected' };
 
+    var JUNK_POI_RE = /(自行车租赁|单车|公厕|公共厕所|垃圾站|变电站|快递柜|丰巢|菜鸟驿站|停车场入口|ATM|自动取款机)/;
     var score = 0;
     var hay = normalizeText([cand.name, cand.displayName, cand.sub, cand.cityName, cand.districtName].filter(Boolean).join(' ')).toLowerCase();
+    var nameLow = String(cand.name || '').toLowerCase();
     var targetTokens = (baseRes && Array.isArray(baseRes.targetTokens)) ? baseRes.targetTokens : [];
     var matchedCount = 0;
     var exactNameBonus = 0;
@@ -1297,18 +1361,40 @@
       if (!tk || tk.length < 2) continue;
       if (hay.indexOf(tk) !== -1) {
         matchedCount++;
-        score += (tk.length >= 4 ? 32 : 20);
-        if (String(cand.name || '').toLowerCase().indexOf(tk) !== -1) exactNameBonus = Math.max(exactNameBonus, 24);
+        score += (tk.length >= 4 ? 36 : 22);
+        if (nameLow.indexOf(tk) !== -1) exactNameBonus = Math.max(exactNameBonus, 26);
       } else {
-        // 去掉常见后缀再试一次子串匹配（如 “华尔道夫酒店” 匹配 “华尔道夫”）
-        var coreTk = tk.replace(/(?:酒店|大厦|大楼|广场|中心|公园|餐厅|咖啡馆|咖啡厅|医院|大学|商场|百货|车站|机场)$/, '');
-        if (coreTk.length >= 2 && hay.indexOf(coreTk) !== -1) {
+        // 去掉常见后缀再试一次子串匹配，但 2 字短词芯（如“四季”自“四季酒店”）严禁误配“四季青服装/自行车点”
+        var sufM = tk.match(/(酒店|饭店|宾馆|大厦|大楼|广场|中心|公园|餐厅|咖啡馆|咖啡厅|医院|大学|商场|百货|车站|机场|公馆|公寓|小区|万象天地|万象城|太古里)$/);
+        var coreTk = sufM ? tk.slice(0, tk.length - sufM[0].length) : tk;
+        var sufWord = sufM ? sufM[0] : '';
+        if (coreTk.length >= 3 && hay.indexOf(coreTk) !== -1) {
           matchedCount++;
-          score += 18;
+          score += 20;
+        } else if (coreTk.length === 2 && nameLow.indexOf(coreTk) !== -1) {
+          // 2 字短词芯要求候选名与目标后缀同类（如“四季酒店”只认酒店/宾馆/饭店，绝不误配“四季青服装发展中心”）
+          var catRe = null;
+          if (/酒店|饭店|宾馆/.test(sufWord)) catRe = /(酒店|饭店|宾馆|度假|hotel|resort|inn)/i;
+          else if (/百货|商场|购物|万象|太古/.test(sufWord)) catRe = /(百货|商场|购物|广场|mall|shop|plaza|万象|太古)/i;
+          else if (/医院|诊所/.test(sufWord)) catRe = /(医院|诊所|医疗|hospital|clinic)/i;
+          else if (/大学|学院|中学|小学/.test(sufWord)) catRe = /(大学|学院|学校|中学|小学|university|college|school)/i;
+          else if (/机场|车站|高铁站|火车站|地铁站/.test(sufWord)) catRe = /(机场|车站|站|airport|station)/i;
+          else if (sufWord) catRe = new RegExp(sufWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+          var exactCore = nameLow === coreTk || (catRe ? catRe.test(hay) : false);
+          if (exactCore) {
+            matchedCount++;
+            score += 18;
+          }
         }
       }
     }
     score += exactNameBonus;
+
+    // 惩罚明显无关的噪声 POI（如自行车租赁点/公厕/快递柜），除非用户明确搜它
+    var rawTxtLow = String((baseRes && baseRes.rawText) || '').toLowerCase();
+    if (JUNK_POI_RE.test(hay) && !JUNK_POI_RE.test(rawTxtLow)) {
+      score -= 48;
+    }
 
     // 门牌号精确命中强加分
     var rawNumM = String((baseRes && baseRes.rawText) || '').match(/\d{1,5}号/);
@@ -1382,12 +1468,17 @@
       }
     }
     if (!best) return null;
-    // 若用户明明要求精确定位某个具体建筑，但联网只返回了低分粗行政区/城市中心，则拒绝退化覆盖
-    if (baseRes && (baseRes.source === 'offline_district' || baseRes.source === 'curated_place') &&
-        (bestMeta.tier === 'city' || (bestMeta.tier === 'district' && bestMeta.matchedCount === 0))) {
-      return null;
+    // 若用户明明要求精确定位某个具体建筑，但联网只返回了粗行政区/城市中心，或分数过低（如噪声 POI），拒绝覆盖（回退离线锚点）
+    if (baseRes && (baseRes.source === 'offline_district' || baseRes.source === 'curated_place' || baseRes.source === 'prose_anchored')) {
+      if (bestMeta.score < 45) return null;
+      if (bestMeta.tier === 'city' || (bestMeta.tier === 'district' && bestMeta.matchedCount === 0)) {
+        return null;
+      }
+      if (Array.isArray(baseRes.targetTokens) && baseRes.targetTokens.length > 0 && bestMeta.matchedCount === 0 && bestMeta.score < 62) {
+        return null;
+      }
     }
-    return Object.assign({}, best, { _score: bestMeta.score, precisionTier: bestMeta.tier });
+    return Object.assign({}, best, { _score: bestMeta.score, precisionTier: bestMeta.tier, matchedCount: bestMeta.matchedCount });
   }
 
   // ==================== 6. 离线快速搜地（供顶部搜索框 0ms 本地结果使用） ====================
@@ -1606,7 +1697,7 @@
   }
 
   var api = {
-    VERSION: '1.0.10',
+    VERSION: '1.0.11',
     DISTRICTS: DISTRICTS,
     EXTRA_CITIES: EXTRA_CITIES,
     DEFAULT_PROVISIONAL: DEFAULT_PROVISIONAL,
@@ -1618,6 +1709,7 @@
     radiusForGranularity: radiusForGranularity,
     extractCleanGeoQuery: extractCleanGeoQuery,
     buildGeocodeQueryLadder: buildGeocodeQueryLadder,
+    buildReverseSearchPlan: buildReverseSearchPlan,
     extractOpeningCityHint: extractOpeningCityHint,
     extractProseLocationCandidates: extractProseLocationCandidates,
     resolveLocationOffline: resolveLocationOffline,

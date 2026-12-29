@@ -493,7 +493,7 @@
   }
 
   var api = {
-    VERSION: '1.0.10',
+    VERSION: '1.0.11',
     outOfChina: outOfChina,
     wgs84ToGcj02: wgs84ToGcj02,
     gcj02ToWgs84: gcj02ToWgs84,

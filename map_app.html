@@ -1725,7 +1725,8 @@ function bootApp() {
 
   // ==================== SC[1] 实时存档定位 + MVU正文融合 + 多源屋顶级地理编码 + 资产/熟人聚合 ====================
   var CHAT_ANCHOR_PREFIX = 'shn_earth_chat_anchor_v1:';
-  var GEO_CACHE_KEY = 'shn_earth_geocode_cache_v2';
+  var MANUAL_PIN_KEY = 'shn_earth_manual_pin_v1';
+  var GEO_CACHE_KEY = 'shn_earth_geocode_cache_v3';
   var GEO_CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
   var DEFAULT_LIVE_POS = (GEO && GEO.DEFAULT_PROVISIONAL)
     ? Object.assign({}, GEO.DEFAULT_PROVISIONAL)
@@ -1752,6 +1753,7 @@ function bootApp() {
     liveLatestProse: '',
     liveOpeningText: '',
     liveCompanionsLocations: [],
+    lastAutoSearchQuery: '',
     liveResolved: Object.assign({}, DEFAULT_LIVE_POS),
     livePlayerCityId: DEFAULT_LIVE_POS.cityId,
     livePlayerPlaceId: DEFAULT_LIVE_POS.placeId,
@@ -1812,7 +1814,7 @@ function bootApp() {
 
   function writeChatAnchor(chatId, res) {
     if (!chatId || !res || !isFinite(res.lon) || !isFinite(res.lat)) return;
-    if (res.source !== 'explicit_coords' && res.source !== 'curated_place' && res.source !== 'offline_district' && res.source !== 'offline_city' && res.source !== 'online_geocode' && res.source !== 'prose_anchored') return;
+    if (res.source !== 'manual_override' && res.source !== 'online_search_lock' && res.source !== 'explicit_coords' && res.source !== 'curated_place' && res.source !== 'offline_district' && res.source !== 'offline_city' && res.source !== 'online_geocode' && res.source !== 'prose_anchored') return;
     try {
       localStorage.setItem(CHAT_ANCHOR_PREFIX + String(chatId), JSON.stringify({
         lon: res.lon, lat: res.lat, zoom: res.zoom, radiusKm: res.radiusKm,
@@ -1822,6 +1824,120 @@ function bootApp() {
         updatedAt: Date.now()
       }));
     } catch (_e) {}
+  }
+
+  function manualPinKeyOf(chatId, locText) {
+    var lt = String(locText || '').trim().toLowerCase();
+    if (!lt) return '';
+    return String(chatId || '_default') + '::' + lt;
+  }
+
+  function readManualPin(chatId, locText) {
+    var k = manualPinKeyOf(chatId, locText);
+    if (!k) return null;
+    try {
+      var bag = JSON.parse(localStorage.getItem(MANUAL_PIN_KEY) || '{}');
+      var hit = bag && bag[k];
+      if (hit && isFinite(hit.lon) && isFinite(hit.lat)) return hit;
+    } catch (_e) {}
+    return null;
+  }
+
+  function writeManualPin(chatId, locText, data) {
+    var k = manualPinKeyOf(chatId, locText);
+    if (!k || !data || !isFinite(data.lon) || !isFinite(data.lat)) return;
+    try {
+      var bag = JSON.parse(localStorage.getItem(MANUAL_PIN_KEY) || '{}');
+      if (!bag || typeof bag !== 'object') bag = {};
+      bag[k] = {
+        lon: Number(data.lon),
+        lat: Number(data.lat),
+        name: String(data.name || ''),
+        cityName: String(data.cityName || ''),
+        districtName: String(data.districtName || ''),
+        cityId: data.cityId || null,
+        placeId: data.placeId || null,
+        ts: Date.now()
+      };
+      var keys = Object.keys(bag);
+      if (keys.length > 100) {
+        keys.sort(function (a, b) { return ((bag[a] && bag[a].ts) || 0) - ((bag[b] && bag[b].ts) || 0); });
+        keys.slice(0, keys.length - 80).forEach(function (dk) { delete bag[dk]; });
+      }
+      localStorage.setItem(MANUAL_PIN_KEY, JSON.stringify(bag));
+    } catch (_e) {}
+  }
+
+  function clearManualPin(chatId, locText) {
+    var k = manualPinKeyOf(chatId, locText);
+    if (!k) return;
+    try {
+      var bag = JSON.parse(localStorage.getItem(MANUAL_PIN_KEY) || '{}');
+      if (bag && bag[k]) {
+        delete bag[k];
+        localStorage.setItem(MANUAL_PIN_KEY, JSON.stringify(bag));
+      }
+    } catch (_e) {}
+  }
+
+  // 把 MVU 解析出的干净地点词反向回填进顶部联网搜索框（绝不打断用户正在手动输入的内容）
+  function syncSearchBoxFromMvu(displayQuery) {
+    var q = String(displayQuery || '').trim();
+    if (!q || typeof searchInput === 'undefined' || !searchInput) return;
+    var active = document.activeElement === searchInput;
+    var curVal = String(searchInput.value || '').trim();
+    var canOverwrite = !active && (!curVal || curVal === state.lastAutoSearchQuery);
+    if (canOverwrite) {
+      searchInput.value = q;
+      state.lastAutoSearchQuery = q;
+    }
+  }
+
+  // 从搜索结果或任意地点一键锁定为当前玩家坐标（写入当前聊天手动校准记忆）
+  function lockManualLiveLocation(target) {
+    if (!target || !isFinite(target.lon) || !isFinite(target.lat)) return;
+    var nearC = target.cityId && CITIES[target.cityId] ? CITIES[target.cityId] : findNearestCity(target.lon, target.lat, 1.2);
+    var indoor = (state.liveResolved && state.liveResolved.indoorScene) || '';
+    var label = String(target.name || '当前位置').trim();
+    if (indoor && label.indexOf(indoor) === -1) label = label + ' · ' + indoor;
+    var nextRes = {
+      lon: Number(target.lon),
+      lat: Number(target.lat),
+      zoom: 17.2,
+      radiusKm: 0.06,
+      granularity: 'building',
+      precisionTier: 'building',
+      source: 'manual_override',
+      cityId: nearC ? nearC.id : null,
+      placeId: target.place ? target.place.id : null,
+      cityName: target.cityName || (nearC ? nearC.name : ''),
+      districtName: target.districtName || '',
+      displayLabel: label,
+      rawText: state.liveLocText || label,
+      indoorScene: indoor,
+      fusionSource: 'manual_override',
+      fusionDetail: '由搜索框手动锁定为当前位置：' + (target.name || label),
+      needsGeocode: false,
+      geocodeQuery: '',
+      geocodeQueries: [],
+      targetTokens: []
+    };
+    state.liveResolved = nextRes;
+    state.livePlayerCityId = nextRes.cityId;
+    state.livePlayerPlaceId = nextRes.placeId;
+    PLAYER_POS.lon = nextRes.lon;
+    PLAYER_POS.lat = nextRes.lat;
+    writeChatAnchor(state.liveChatId, nextRes);
+    writeManualPin(state.liveChatId, state.liveLocText, {
+      lon: nextRes.lon, lat: nextRes.lat, name: target.name || label,
+      cityName: nextRes.cityName, districtName: nextRes.districtName,
+      cityId: nextRes.cityId, placeId: nextRes.placeId
+    });
+    if (typeof closePopover === 'function') closePopover();
+    if (typeof refreshLiveUserMarker === 'function') refreshLiveUserMarker();
+    if (typeof updateLiveUserRing === 'function') updateLiveUserRing();
+    focusOnLiveUser({ instant: false, force: true });
+    openLiveUserCard(true);
   }
 
   // 内部坐标恒存 WGS-84；仅当卫星底图切换为高德（GCJ-02）时做显示坐标对齐，消除 500 米火星漂移
@@ -2211,21 +2327,28 @@ function bootApp() {
   }
 
   var liveGeocodeSeq = 0;
-  async function refineLiveLocationWithGeocode(baseRes, locKey, shouldRecenter, forceRefresh) {
-    var queries = (baseRes && Array.isArray(baseRes.geocodeQueries) && baseRes.geocodeQueries.length)
-      ? baseRes.geocodeQueries.slice(0, 3)
-      : ((baseRes && baseRes.geocodeQuery) ? [String(baseRes.geocodeQuery).trim()] : []);
-    if (!baseRes || (!baseRes.needsGeocode && !forceRefresh) || !queries.length) return;
-    var primaryKey = queries[0] + '|' + (baseRes.cityName || '');
+  async function refineLiveLocationWithGeocode(baseRes, locKey, shouldRecenter, forceRefresh, searchPlan) {
+    var plan = searchPlan || null;
+    var queries = (plan && Array.isArray(plan.queries) && plan.queries.length)
+      ? plan.queries.slice(0, 4)
+      : ((baseRes && Array.isArray(baseRes.geocodeQueries) && baseRes.geocodeQueries.length)
+          ? baseRes.geocodeQueries.slice(0, 4)
+          : ((baseRes && baseRes.geocodeQuery) ? [String(baseRes.geocodeQuery).trim()] : []));
+    if (!baseRes || (!baseRes.needsGeocode && !forceRefresh && !(plan && plan.shouldAutoSearch)) || !queries.length) return;
+
+    var displayQuery = (plan && plan.displayQuery) ? plan.displayQuery : queries[0];
+    var primaryKey = 'rev:' + queries[0] + '|' + (baseRes.cityName || '');
     var seq = ++liveGeocodeSeq;
-    var hit = forceRefresh ? null : readGeoCache(primaryKey);
+    var cached = forceRefresh ? null : readGeoCache(primaryKey);
+    var hit = cached && cached.best ? cached.best : (cached && isFinite(cached.lon) ? cached : null);
+    var searchListForBox = cached && Array.isArray(cached.list) ? cached.list : [];
 
     if (!hit) {
       var hasAnchor = isFinite(baseRes.lon) && isFinite(baseRes.lat) && baseRes.source !== 'provisional_default';
       var geoCtx = {
         biasLon: hasAnchor ? baseRes.lon : undefined,
         biasLat: hasAnchor ? baseRes.lat : undefined,
-        biasRadiusDeg: (baseRes.source === 'offline_district' || baseRes.source === 'curated_place') ? 0.28 : 0.55,
+        biasRadiusDeg: (baseRes.source === 'offline_district' || baseRes.source === 'curated_place') ? 0.35 : 0.65,
         cityName: baseRes.cityName || '',
         keepDuplicates: true
       };
@@ -2237,7 +2360,7 @@ function bootApp() {
         var earlyBest = (GEO && typeof GEO.pickBestGeocodeCandidate === 'function')
           ? GEO.pickBestGeocodeCandidate(allCands, baseRes)
           : (allCands[0] || null);
-        // 若首级全地址已拿到高置信建筑/门牌级坐标，立刻提前结束，无需再跑降级查询
+        // 首级查询已拿到高置信建筑/门牌级命中即可提前锁定
         if (earlyBest && (earlyBest.precisionTier === 'building' || earlyBest.precisionTier === 'street') && (earlyBest._score || 0) >= 68) {
           hit = earlyBest;
           break;
@@ -2248,15 +2371,48 @@ function bootApp() {
           ? GEO.pickBestGeocodeCandidate(allCands, baseRes)
           : allCands.find(function (c) { return !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(c.lon, c.lat, baseRes); });
       }
-      if (hit) writeGeoCache(primaryKey, hit);
+      // 同步去重后的联网候选表到顶部搜索框，点击搜索框即可直接切换任意同名分店/建筑
+      var dedupBox = [];
+      for (var di = 0; di < allCands.length && dedupBox.length < 8; di++) {
+        var dc = allCands[di];
+        if (GEO && typeof GEO.isGeocodeSanityOk === 'function' && !GEO.isGeocodeSanityOk(dc.lon, dc.lat, baseRes)) continue;
+        var isDup = dedupBox.some(function (ex) { return ex.name === dc.name && haversineKm(ex.lon, ex.lat, dc.lon, dc.lat) < 0.15; });
+        if (!isDup) dedupBox.push(dc);
+      }
+      searchListForBox = dedupBox;
+      if (hit || dedupBox.length) {
+        writeGeoCache(primaryKey, { best: hit || null, list: dedupBox });
+      }
     }
 
-    if (!hit || seq !== liveGeocodeSeq || locKey !== state.liveLocKey) return;
+    if (seq !== liveGeocodeSeq || locKey !== state.liveLocKey) return;
+
+    // 同步本次反向联网检索结果到搜索框缓存（点搜索框 0ms 立显全部候选，可随时点「设为当前」）
+    if (displayQuery && searchListForBox.length) {
+      state.onlineSearchQuery = displayQuery;
+      state.onlineSearchResults = searchListForBox;
+      state.onlineSearchLoading = false;
+      state.onlineSearchError = '';
+      if (state.popoverMode === 'search') renderPopover();
+    }
+
+    // 联网未命中有效建筑/街道 -> 自动保留离线/正文/历史/开局锚点（「没有再写入这里」）
+    if (!hit) {
+      if (state.liveResolved && state.liveResolved.source !== 'online_search_lock' && state.liveResolved.source !== 'manual_override') {
+        var note = '联网搜索「' + displayQuery + '」无精确匹配，已保留离线/上下文锚点';
+        if (!state.liveResolved.fusionDetail || state.liveResolved.fusionDetail.indexOf('联网搜索') === -1) {
+          state.liveResolved.fusionDetail = state.liveResolved.fusionDetail ? (state.liveResolved.fusionDetail + '；' + note) : note;
+        }
+        if (state.selectedPlace && state.selectedPlace.isLiveUser) openLiveUserCard(true);
+      }
+      return;
+    }
+
     var okFinal = !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(hit.lon, hit.lat, baseRes);
     if (!okFinal) return;
 
     var refinedGran = hit.granularity || baseRes.granularity || 'landmark';
-    var refinedZoom = Math.max(baseRes.zoom || 16.5, hit.zoom || (GEO ? GEO.zoomForGranularity(refinedGran) : 17.0));
+    var refinedZoom = Math.max(baseRes.zoom || 16.5, hit.zoom || (GEO ? GEO.zoomForGranularity(refinedGran) : 17.1));
     var nextCity = (hit.cityName || baseRes.cityName || '').replace(/市$/, '');
     var nextDist = hit.districtName || baseRes.districtName || '';
     var titleCore = String(hit.name || nextDist || '').trim();
@@ -2267,18 +2423,18 @@ function bootApp() {
       cleanTitle = cleanTitle + ' · ' + baseRes.indoorScene;
     }
     var provLabel = hit.provider === 'amap_poi' || hit.provider === 'amap_geo'
-      ? '高德屋顶级精定位'
-      : (hit.provider === 'arcgis' ? 'ArcGIS 门牌精定位' : (hit.provider === 'nominatim' ? 'OSM 精准坐标' : '联网精准坐标'));
+      ? '高德屋顶级'
+      : (hit.provider === 'arcgis' ? 'ArcGIS 门牌级' : (hit.provider === 'nominatim' ? 'OSM 建筑级' : '联网坐标'));
     var refined = Object.assign({}, baseRes, {
       lon: hit.lon,
       lat: hit.lat,
       zoom: Math.min(17.3, refinedZoom),
-      radiusKm: hit.radiusKm || (GEO ? GEO.radiusForGranularity(refinedGran) : 0.08),
+      radiusKm: hit.radiusKm || (GEO ? GEO.radiusForGranularity(refinedGran) : 0.06),
       granularity: refinedGran,
       precisionTier: hit.precisionTier || refinedGran,
       provider: hit.provider || '',
-      fusionDetail: baseRes.fusionDetail ? (baseRes.fusionDetail + ' -> ' + provLabel) : provLabel,
-      source: 'online_geocode',
+      fusionDetail: '反向写入搜索框「' + displayQuery + '」命中（' + provLabel + '）',
+      source: 'online_search_lock',
       cityName: nextCity,
       districtName: nextDist,
       displayLabel: cleanTitle || baseRes.displayLabel,
@@ -2325,18 +2481,52 @@ function bootApp() {
 
     var ownAssets = (user.名下资产 && typeof user.名下资产 === 'object') ? user.名下资产 : {};
     var chatAnchor = readChatAnchor(chatId);
-    var resolved = (GEO && typeof GEO.resolveLocationOffline === 'function')
-      ? GEO.resolveLocationOffline(locText, {
-          places: PLACES,
-          cities: CITIES,
-          ownAssets: ownAssets,
-          recentLocations: recentLocations,
-          latestProse: latestProse,
-          openingText: openingText,
-          companionsLocations: companionsLocations,
-          chatAnchor: chatAnchor
-        })
-      : Object.assign({}, DEFAULT_LIVE_POS, { rawText: locText });
+    var manualPin = readManualPin(chatId, locText);
+    var resolved = manualPin
+      ? {
+          lon: manualPin.lon,
+          lat: manualPin.lat,
+          zoom: 17.2,
+          radiusKm: 0.06,
+          granularity: 'building',
+          precisionTier: 'building',
+          source: 'manual_override',
+          cityId: manualPin.cityId || null,
+          placeId: manualPin.placeId || null,
+          cityName: manualPin.cityName || '',
+          districtName: manualPin.districtName || '',
+          displayLabel: manualPin.name || locText,
+          rawText: locText,
+          indoorScene: '',
+          fusionSource: 'manual_override',
+          fusionDetail: '已采用你在搜索框手动锁定的位置：' + (manualPin.name || locText),
+          needsGeocode: false,
+          geocodeQuery: '',
+          geocodeQueries: [],
+          targetTokens: []
+        }
+      : ((GEO && typeof GEO.resolveLocationOffline === 'function')
+          ? GEO.resolveLocationOffline(locText, {
+              places: PLACES,
+              cities: CITIES,
+              ownAssets: ownAssets,
+              recentLocations: recentLocations,
+              latestProse: latestProse,
+              openingText: openingText,
+              companionsLocations: companionsLocations,
+              chatAnchor: chatAnchor
+            })
+          : Object.assign({}, DEFAULT_LIVE_POS, { rawText: locText }));
+
+    // 反向写入联网搜索框规划：非手动锁定时，只要存在具体地点词，优先反向写入搜索框并联网定标，搜不到再保底离线结果
+    var reversePlan = (!manualPin && GEO && typeof GEO.buildReverseSearchPlan === 'function')
+      ? GEO.buildReverseSearchPlan(locText, resolved, { places: PLACES, cities: CITIES })
+      : null;
+    if (reversePlan && reversePlan.displayQuery) {
+      syncSearchBoxFromMvu(reversePlan.displayQuery);
+    } else if (manualPin && manualPin.name) {
+      syncSearchBoxFromMvu(manualPin.name);
+    }
 
     state.liveResolved = resolved;
     state.livePlayerCityId = resolved.cityId || null;
@@ -2345,7 +2535,8 @@ function bootApp() {
     PLAYER_POS.lat = resolved.lat;
     writeChatAnchor(chatId, resolved);
 
-    var nextLocKey = [chatId, locText, resolved.displayLabel, resolved.lon.toFixed(4), resolved.lat.toFixed(4), resolved.geocodeQuery || ''].join('|');
+    var planKey = reversePlan && reversePlan.displayQuery ? reversePlan.displayQuery : (resolved.geocodeQuery || '');
+    var nextLocKey = [chatId, locText, resolved.displayLabel, resolved.lon.toFixed(4), resolved.lat.toFixed(4), planKey].join('|');
     state.liveLocKey = nextLocKey;
 
     // 1) 只读聚合名下资产
@@ -2433,8 +2624,16 @@ function bootApp() {
     }
     if (typeof updateBanner === 'function') updateBanner();
 
-    if (resolved.needsGeocode && resolved.geocodeQuery) {
-      refineLiveLocationWithGeocode(resolved, nextLocKey, shouldFocus);
+    if (reversePlan && reversePlan.shouldAutoSearch) {
+      var searchBaseRes = Object.assign({}, resolved, {
+        needsGeocode: true,
+        geocodeQuery: reversePlan.queries[0] || resolved.geocodeQuery || '',
+        geocodeQueries: reversePlan.queries,
+        targetTokens: reversePlan.targetTokens && reversePlan.targetTokens.length ? reversePlan.targetTokens : (resolved.targetTokens || [])
+      });
+      refineLiveLocationWithGeocode(searchBaseRes, nextLocKey, shouldFocus, false, reversePlan);
+    } else if (resolved.needsGeocode && resolved.geocodeQuery) {
+      refineLiveLocationWithGeocode(resolved, nextLocKey, shouldFocus, false, null);
     }
   }
 
@@ -2746,6 +2945,8 @@ function bootApp() {
 
   function sourceLabelZh(src) {
     var m = {
+      manual_override: '搜索框手动锁定',
+      online_search_lock: '联网搜索框锁定',
       explicit_coords: '精确经纬度直达',
       curated_place: '精选地标直连',
       offline_district: '离线精准索引',
@@ -3311,14 +3512,17 @@ function bootApp() {
       var regeoBtn = document.getElementById('pa-regeo');
       if (regeoBtn) {
         regeoBtn.addEventListener('click', function () {
+          clearManualPin(state.liveChatId, state.liveLocText);
           var curRes = state.liveResolved || DEFAULT_LIVE_POS;
-          var qText = state.liveLocText || curRes.rawText || curRes.displayLabel || '';
+          var boxVal = (typeof searchInput !== 'undefined' && searchInput) ? String(searchInput.value || '').trim() : '';
+          var qText = boxVal || state.liveLocText || curRes.rawText || curRes.displayLabel || '';
           if (GEO && typeof GEO.buildGeocodeQueryLadder === 'function' && qText) {
             var ld = GEO.buildGeocodeQueryLadder(qText, { cityName: curRes.cityName, districtName: curRes.districtName });
-            var forcedRes = Object.assign({}, curRes, { needsGeocode: true, geocodeQuery: ld.queries[0] || qText, geocodeQueries: ld.queries.length ? ld.queries : [qText], targetTokens: ld.targetTokens || [] });
+            var qList = ld.queries.length ? ld.queries : [qText];
+            var forcedRes = Object.assign({}, curRes, { needsGeocode: true, geocodeQuery: qList[0], geocodeQueries: qList, targetTokens: ld.targetTokens || [] });
             regeoBtn.disabled = true;
             regeoBtn.textContent = '校准中...';
-            refineLiveLocationWithGeocode(forcedRes, state.liveLocKey, true, true).finally(function () {
+            refineLiveLocationWithGeocode(forcedRes, state.liveLocKey, true, true, { shouldAutoSearch: true, displayQuery: qList[0], queries: qList, targetTokens: ld.targetTokens || [] }).finally(function () {
               regeoBtn.disabled = false;
               regeoBtn.textContent = '重新精定位';
             });
@@ -5124,27 +5328,28 @@ function bootApp() {
     }
 
     var onlineItems = (rawKw && state.onlineSearchQuery === rawKw && Array.isArray(state.onlineSearchResults))
-      ? state.onlineSearchResults.filter(function (cand) {
-          return !offlineItems.some(function (o) {
-            return o.name === cand.name || haversineKm(o.lon, o.lat, cand.lon, cand.lat) < 0.4;
-          });
-        })
+      ? state.onlineSearchResults.slice(0, 8)
       : [];
 
-    var combined = offlineItems.concat(onlineItems);
+    // 联网精确建筑/POI 结果优先排在前面，离线索引紧随其后（去重同名同点）
+    var dedupOffline = offlineItems.filter(function (o) {
+      return !onlineItems.some(function (c) { return c.name === o.name && haversineKm(c.lon, c.lat, o.lon, o.lat) < 0.18; });
+    });
+    var combined = onlineItems.length ? onlineItems.concat(dedupOffline) : offlineItems;
     var statusText = !rawKw
       ? '输入任意城市、区县、商圈或地标，回车可立即联网搜索'
       : (state.onlineSearchLoading
           ? '正在联网检索全球地点…'
-          : (onlineItems.length ? ('已补充 ' + onlineItems.length + ' 条全球在线地点') : (state.onlineSearchError || '支持全球任意地点检索与线路规划')));
+          : (onlineItems.length ? ('已匹配 ' + onlineItems.length + ' 条联网地点（点「设为当前」可精确校准当前位置）') : (state.onlineSearchError || '支持全球任意地点检索与设为当前位置')));
 
     function renderRowHtml(it, idx) {
       var badgeTxt = it.kind === 'curated'
         ? (get25dTarget(it.place) ? '2.5D' : '精选')
-        : (it.kind === 'online' ? '在线' : (it.kind === 'district' ? '区县' : '城市'));
+        : (it.kind === 'online' ? '联网' : (it.kind === 'landmark' ? '地标' : (it.kind === 'district' ? '区县' : '城市')));
       return '<div class="pop-row" data-sidx="' + idx + '">' +
         '<div class="pop-row-main"><div class="pop-row-title">' + escHtml(it.name) + '</div><div class="pop-row-sub">' + escHtml(it.sub || '') + '</div></div>' +
         '<div class="pop-row-acts">' +
+          '<button type="button" class="pop-route-btn" data-ssetcur="' + idx + '" title="将该地点锁定为当前玩家坐标"><span>设为当前</span></button>' +
           '<button type="button" class="pop-route-btn" data-sroute="' + idx + '">' + icoSvg('route', 'is-sm') + '<span>路线</span></button>' +
           '<span class="pop-badge">' + escHtml(badgeTxt) + '</span>' +
         '</div>' +
@@ -5168,6 +5373,18 @@ function bootApp() {
         var target = toSearchTargetPlace(it);
         selectPlace(target, !it.place);
         flyToPlace(target, it.place ? (get25dTarget(it.place) ? 15.0 : 14.6) : (it.zoom || 13.8));
+      });
+    });
+    popoverPanel.querySelectorAll('[data-ssetcur]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var it = combined[Number(btn.getAttribute('data-ssetcur'))];
+        if (!it) return;
+        var target = toSearchTargetPlace(it);
+        target.cityName = it.cityName || '';
+        target.districtName = it.districtName || '';
+        target.place = it.place || null;
+        lockManualLiveLocation(target);
       });
     });
     popoverPanel.querySelectorAll('[data-sroute]').forEach(function (btn) {
@@ -5976,6 +6193,7 @@ function bootApp() {
         globeCityIds: globeMeta.cityIds.slice(),
         livePlayerCityId: state.livePlayerCityId,
         liveLocText: state.liveLocText,
+        liveSearchBoxValue: (typeof searchInput !== 'undefined' && searchInput) ? searchInput.value : '',
         liveDisplayLabel: state.liveResolved ? state.liveResolved.displayLabel : '',
         liveSource: state.liveResolved ? state.liveResolved.source : '',
         liveGranularity: state.liveResolved ? state.liveResolved.granularity : '',
