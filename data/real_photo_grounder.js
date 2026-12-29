@@ -46,6 +46,25 @@
     return { lon: lon + dLon, lat: lat + dLat };
   }
 
+  // GCJ-02 (高德火星坐标) -> WGS-84 (OSM/Esri) 迭代精确反解（误差 < 0.5 米），海外原样返回
+  function gcj02ToWgs84(lon, lat) {
+    lon = Number(lon);
+    lat = Number(lat);
+    if (!isFinite(lon) || !isFinite(lat)) return { lon: 0, lat: 0 };
+    if (outOfChina(lon, lat)) return { lon: lon, lat: lat };
+    var wLon = lon;
+    var wLat = lat;
+    for (var i = 0; i < 6; i++) {
+      var p = wgs84ToGcj02(wLon, wLat);
+      var dLon = lon - p.lon;
+      var dLat = lat - p.lat;
+      wLon += dLon;
+      wLat += dLat;
+      if (Math.abs(dLon) < 1e-8 && Math.abs(dLat) < 1e-8) break;
+    }
+    return { lon: wLon, lat: wLat };
+  }
+
   function lonLatToTileXY(lon, lat, zoom) {
     var z = Math.max(1, Math.min(19, Math.round(Number(zoom) || 17)));
     var n = Math.pow(2, z);
@@ -474,9 +493,10 @@
   }
 
   var api = {
-    VERSION: '1.0.7',
+    VERSION: '1.0.10',
     outOfChina: outOfChina,
     wgs84ToGcj02: wgs84ToGcj02,
+    gcj02ToWgs84: gcj02ToWgs84,
     lonLatToTileXY: lonLatToTileXY,
     buildSatelliteTileUrls: buildSatelliteTileUrls,
     compressBlobOrFileToDataUrl: compressBlobOrFileToDataUrl,

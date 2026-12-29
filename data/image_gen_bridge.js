@@ -1481,6 +1481,12 @@
     }
   }
 
+  async function hostFetchJson(url, timeoutMs) {
+    var ms = Number(timeoutMs) || 6500;
+    var res = await callHostRpc('fetch_public_json', { url: String(url || ''), timeoutMs: ms }, ms + 1000);
+    return (res && res.data !== undefined) ? res.data : null;
+  }
+
   async function generate(opts) {
     opts = opts || {};
     var cfg = opts.config ? mergeConfig(opts.config) : getConfig();
@@ -1575,6 +1581,7 @@
     buildImageRoleGuide: buildImageRoleGuide,
     buildBananaRequestBody: buildBananaRequestBody,
     hostFetchImage: hostFetchImage,
+    hostFetchJson: hostFetchJson,
     fetchModels: fetchModels,
     probeZhihuiji: probeZhihuiji,
     testConnection: testConnection,

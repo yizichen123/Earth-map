@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.9 独立全屏云端脚本（建筑级精确 2.5D 覆盖范围 + 自绘实景默认昼模式与精简卡片 + 三层实景视觉锚定生图）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.9）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.10 独立全屏云端脚本（MVU+正文六层融合高精度定位 + 多源屋顶级地理编码代理 + 建筑级精确 2.5D 覆盖 + 三层实景视觉锚定生图）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.10）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.9/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.9/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.10/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.10/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.9';
+  var VERSION = 'v1.0.10';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
@@ -77,6 +77,7 @@
     lastVisibleState: null,
     syncTimer: 0,
     liveSyncTimer: 0,
+    liveSyncFollowTimer: 0,
     openSeq: 0,
     lastSyncSig: '',
     lastLocTitle: '',
@@ -164,8 +165,66 @@
     return null;
   }
 
+  function cleanProseForLocation(rawMes) {
+    var s = String(rawMes || '');
+    if (!s) return '';
+    return s
+      .replace(/<UpdateVariable[\s\S]*?<\/UpdateVariable>/gi, ' ')
+      .replace(/<thinking>[\s\S]*?<\/thinking>/gi, ' ')
+      .replace(/<think>[\s\S]*?<\/think>/gi, ' ')
+      .replace(/<details[\s\S]*?<\/details>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function readOpeningTextFromHost(ctx) {
+    try {
+      var th = hostWin.TavernHelper || window.TavernHelper;
+      if (th && typeof th.getVariables === 'function') {
+        var cv = th.getVariables({ type: 'chat' });
+        var oc = cv && cv.kdn_char_agent && cv.kdn_char_agent.opening && cv.kdn_char_agent.opening.content;
+        if (oc && String(oc).trim()) return String(oc).trim().slice(0, 800);
+      }
+    } catch (_eOp1) {}
+    try {
+      if (ctx && Array.isArray(ctx.chat) && ctx.chat.length) {
+        var metaOp = ctx.chat[0] && ctx.chat[0].chat_metadata && ctx.chat[0].chat_metadata.variables &&
+          ctx.chat[0].chat_metadata.variables.kdn_char_agent && ctx.chat[0].chat_metadata.variables.kdn_char_agent.opening &&
+          ctx.chat[0].chat_metadata.variables.kdn_char_agent.opening.content;
+        if (metaOp && String(metaOp).trim()) return String(metaOp).trim().slice(0, 800);
+        for (var u = 0; u < Math.min(ctx.chat.length, 4); u++) {
+          var um = ctx.chat[u];
+          if (um && um.is_user && typeof um.mes === 'string' && /(?:世界舞台|所在城市|初始城市|开局地点|地点|位置)\s*[:：]/.test(um.mes)) {
+            return um.mes.slice(0, 800);
+          }
+        }
+      }
+    } catch (_eOp2) {}
+    return '';
+  }
+
+  function extractCompanionsLocations(sd) {
+    var list = [];
+    if (!sd || typeof sd !== 'object') return list;
+    ['当前在场互动女性', '当前在场互动男性'].forEach(function (key) {
+      var bag = sd[key];
+      if (!bag || typeof bag !== 'object') return;
+      Object.keys(bag).forEach(function (nm) {
+        var info = bag[nm];
+        if (!info || typeof info !== 'object') return;
+        var loc = String(info.当前位置 || info.位置 || info.所在地点 || '').trim();
+        if (loc && list.indexOf(loc) === -1) list.push(loc);
+      });
+    });
+    return list.slice(0, 8);
+  }
+
   function readChatLocationContext() {
-    var out = { stat: null, locText: '', recentLocations: [], chatId: '' };
+    var out = { stat: null, locText: '', recentLocations: [], latestProse: '', openingText: '', companionsLocations: [], chatId: '' };
     try {
       var ctx = getSTContext();
       if (!ctx) return out;
@@ -174,25 +233,42 @@
       } else if (ctx.chatId) {
         out.chatId = String(ctx.chatId);
       }
+      out.openingText = readOpeningTextFromHost(ctx);
       if (!Array.isArray(ctx.chat) || !ctx.chat.length) return out;
       var seen = Object.create(null);
+      var proseParts = [];
       for (var i = ctx.chat.length - 1; i >= 0; i--) {
         var m = ctx.chat[i];
-        if (!m || !m.variables) continue;
-        var sv = Array.isArray(m.variables) ? m.variables[m.swipe_id || 0] : m.variables;
-        var sd = sv && sv.stat_data && typeof sv.stat_data === 'object' ? sv.stat_data : null;
-        if (!sd) continue;
-        if (!out.stat) out.stat = sd;
-        var loc = sd.user && (sd.user.位置 || sd.user.location);
-        var locStr = loc ? String(loc).trim() : '';
-        if (locStr && !/^(?:未知|未明确|暂未|待定|暂无|无|不详|秘密|神秘|某处|随机|探测中|加载中|未填写|未设定|默认|N\/A|unknown|none|--+|—+)(?:区域|地点|位置|地方|空间|场景|地址)?$/i.test(locStr)) {
-          if (!out.locText) out.locText = locStr;
-          if (!seen[locStr] && out.recentLocations.length < 8) {
-            seen[locStr] = 1;
-            out.recentLocations.push(locStr);
+        if (!m) continue;
+        // 采集最近 2 楼 AI 正文尾部（用于与模糊 MVU 室内位置做高精度地址融合）
+        if (!m.is_user && proseParts.length < 2) {
+          var rawMes = (Array.isArray(m.swipes) && m.swipes[m.swipe_id || 0]) ? m.swipes[m.swipe_id || 0] : m.mes;
+          var cleaned = cleanProseForLocation(rawMes);
+          if (cleaned.length >= 12) proseParts.unshift(cleaned.slice(-1100));
+        }
+        if (m.variables) {
+          var sv = Array.isArray(m.variables) ? (m.variables[m.swipe_id || 0] || m.variables[0]) : m.variables;
+          var sd = sv && sv.stat_data && typeof sv.stat_data === 'object' ? sv.stat_data : null;
+          if (sd) {
+            if (!out.stat) {
+              out.stat = sd;
+              out.companionsLocations = extractCompanionsLocations(sd);
+            }
+            var loc = sd.user && (sd.user.位置 || sd.user.location);
+            var locStr = loc ? String(loc).trim() : '';
+            if (locStr && !/^(?:未知|未明确|暂未|待定|暂无|无|不详|秘密|神秘|某处|随机|探测中|加载中|未填写|未设定|默认|N\/A|unknown|none|--+|—+)(?:区域|地点|位置|地方|空间|场景|地址)?$/i.test(locStr)) {
+              if (!out.locText) out.locText = locStr;
+              if (!seen[locStr] && out.recentLocations.length < 10) {
+                seen[locStr] = 1;
+                out.recentLocations.push(locStr);
+              }
+            }
           }
         }
-        if (out.stat && out.recentLocations.length >= 8) break;
+        if (out.stat && out.recentLocations.length >= 10 && proseParts.length >= 2) break;
+      }
+      if (proseParts.length) {
+        out.latestProse = proseParts.join('\n').slice(-1900);
       }
     } catch (_eChat) {}
     return out;
@@ -254,6 +330,9 @@
       stat: statObj,
       locText: String(locText || ''),
       recentLocations: chatCtx.recentLocations || [],
+      latestProse: chatCtx.latestProse || '',
+      openingText: chatCtx.openingText || '',
+      companionsLocations: chatCtx.companionsLocations || [],
       chatId: chatCtx.chatId || '',
       theme: theme,
       fillInput: (snap && snap.fillInput) || null
@@ -485,7 +564,8 @@
     var p = buildFabOpenPayload();
     var activeFemCount = p.stat && p.stat.当前在场互动女性 && typeof p.stat.当前在场互动女性 === 'object'
       ? Object.keys(p.stat.当前在场互动女性).length : 0;
-    var sig = [p.chatId || '', p.locText || '', p.theme || '', activeFemCount, (p.recentLocations || []).join('|')].join('::');
+    var proseTail = String(p.latestProse || '').slice(-120);
+    var sig = [p.chatId || '', p.locText || '', p.theme || '', activeFemCount, (p.recentLocations || []).join('|'), proseTail].join('::');
     if (rt.fabEl) {
       var nextTitle = p.locText
         ? ('当前位置：' + p.locText + ' · 点击展开' + MODULE_NAME + '（可拖拽）')
@@ -502,6 +582,9 @@
       stat: p.stat,
       locText: p.locText,
       recentLocations: p.recentLocations,
+      latestProse: p.latestProse || '',
+      openingText: p.openingText || '',
+      companionsLocations: p.companionsLocations || [],
       chatId: p.chatId,
       theme: p.theme,
       reason: reason === 'chat_changed' ? 'chat_changed' : 'live_update',
@@ -512,9 +595,14 @@
   function scheduleLiveSync(reason) {
     if (rt.destroyed) return;
     clearTimeout(rt.liveSyncTimer);
+    clearTimeout(rt.liveSyncFollowTimer);
     rt.liveSyncTimer = setTimeout(function () {
       pushLiveUpdateIfNeeded(reason || 'live_update');
-    }, 260);
+    }, 280);
+    // 二次延迟同步：防 MVU 异步解析 <UpdateVariable> 尚未落盘导致读到上一楼旧位置
+    rt.liveSyncFollowTimer = setTimeout(function () {
+      pushLiveUpdateIfNeeded('poll');
+    }, 1280);
   }
 
   function bindSTEvents() {
@@ -674,6 +762,9 @@
         theme: payload.theme || 'obsidian',
         locText: payload.locText || '',
         recentLocations: Array.isArray(payload.recentLocations) ? payload.recentLocations : [],
+        latestProse: typeof payload.latestProse === 'string' ? payload.latestProse : '',
+        openingText: typeof payload.openingText === 'string' ? payload.openingText : '',
+        companionsLocations: Array.isArray(payload.companionsLocations) ? payload.companionsLocations : [],
         chatId: payload.chatId || '',
         reason: payload.reason || 'live_update',
         openSeq: Number(payload.openSeq) || 0,
@@ -710,12 +801,18 @@
     var statObj = opts.stat || chatCtx.stat || readLatestStatFromHost();
     var locText = opts.locText || chatCtx.locText || (statObj && statObj.user && (statObj.user.位置 || statObj.user.location)) || '';
     var recentLocations = Array.isArray(opts.recentLocations) ? opts.recentLocations : (chatCtx.recentLocations || []);
+    var latestProse = typeof opts.latestProse === 'string' ? opts.latestProse : (chatCtx.latestProse || '');
+    var openingText = typeof opts.openingText === 'string' ? opts.openingText : (chatCtx.openingText || '');
+    var companionsLocations = Array.isArray(opts.companionsLocations) ? opts.companionsLocations : (chatCtx.companionsLocations || []);
     var chatId = opts.chatId || chatCtx.chatId || '';
     var theme = opts.theme || 'obsidian';
     pushSyncPayload({
       stat: statObj,
       locText: String(locText || ''),
       recentLocations: recentLocations,
+      latestProse: latestProse,
+      openingText: openingText,
+      companionsLocations: companionsLocations,
       chatId: chatId,
       theme: theme,
       reason: 'open',
@@ -1144,6 +1241,34 @@
     }
   }
 
+  var PUBLIC_JSON_HOST_ALLOWLIST = [
+    'geocode.arcgis.com',
+    'nominatim.openstreetmap.org',
+    'photon.komoot.io',
+    'restapi.amap.com'
+  ];
+
+  async function runFetchPublicJsonHost(payload) {
+    var rawUrl = String((payload && payload.url) || '').trim();
+    var parsed;
+    try { parsed = new URL(rawUrl); } catch (_eU) { throw new Error('无效地理编码 URL'); }
+    if (parsed.protocol !== 'https:') throw new Error('仅允许 HTTPS 公开地理编码接口');
+    var hostOk = PUBLIC_JSON_HOST_ALLOWLIST.some(function (h) {
+      return parsed.hostname === h || parsed.hostname.endsWith('.' + h);
+    });
+    if (!hostOk) throw new Error('域名不在地理编码白名单内：' + parsed.hostname);
+    var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ac ? setTimeout(function () { try { ac.abort(); } catch (_e) {} }, Number(payload && payload.timeoutMs) || 6500) : 0;
+    try {
+      var resp = await hostWin.fetch(rawUrl, { method: 'GET', headers: { 'Accept': 'application/json' }, signal: ac ? ac.signal : undefined });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      var jsonData = await resp.json();
+      return { data: jsonData };
+    } finally {
+      if (tm) clearTimeout(tm);
+    }
+  }
+
   function handleImgGenRpc(ev, data) {
     var srcWin = ev.source || (rt.iframeEl && rt.iframeEl.contentWindow);
     var reply = function (ok, resultOrErr) {
@@ -1170,6 +1295,8 @@
       runTextLlmStProxyHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
     } else if (data.action === 'fetch_public_image') {
       runFetchPublicImageHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
+    } else if (data.action === 'fetch_public_json') {
+      runFetchPublicJsonHost(data.payload || {}).then(function (res) { reply(true, res); }, function (err) { reply(false, err); });
     } else {
       reply(false, '未知生图 RPC 动作：' + data.action);
     }
@@ -1206,6 +1333,7 @@
     closeMap(false);
     clearInterval(rt.syncTimer);
     clearTimeout(rt.liveSyncTimer);
+    clearTimeout(rt.liveSyncFollowTimer);
     for (var i = 0; i < rt.stListeners.length; i++) {
       try {
         var l = rt.stListeners[i];

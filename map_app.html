@@ -1723,18 +1723,18 @@ function bootApp() {
     if (btnNarrowTmp) btnNarrowTmp.style.display = 'none';
   }
 
-  // ==================== SC[1] 实时存档定位 + 混合二级地理编码 + 资产/熟人聚合 ====================
+  // ==================== SC[1] 实时存档定位 + MVU正文融合 + 多源屋顶级地理编码 + 资产/熟人聚合 ====================
   var CHAT_ANCHOR_PREFIX = 'shn_earth_chat_anchor_v1:';
-  var GEO_CACHE_KEY = 'shn_earth_geocode_cache_v1';
+  var GEO_CACHE_KEY = 'shn_earth_geocode_cache_v2';
   var GEO_CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
   var DEFAULT_LIVE_POS = (GEO && GEO.DEFAULT_PROVISIONAL)
     ? Object.assign({}, GEO.DEFAULT_PROVISIONAL)
     : {
-        lon: 121.4882, lat: 31.2378, zoom: 16.5, radiusKm: 0.18,
+        lon: 121.4846, lat: 31.2411, zoom: 16.5, radiusKm: 0.18,
         granularity: 'provisional', source: 'provisional_default',
         cityId: 'shanghai', placeId: 'spot_bund', cityName: '上海',
         districtName: '黄浦区', displayLabel: '上海·黄浦区（暂定）',
-        rawText: '', indoorScene: '', needsGeocode: false, geocodeQuery: ''
+        rawText: '', indoorScene: '', needsGeocode: false, geocodeQuery: '', geocodeQueries: [], targetTokens: []
       };
 
   var state = {
@@ -1749,6 +1749,9 @@ function bootApp() {
     liveLocKey: '',
     liveChatId: '',
     liveRecentLocations: [],
+    liveLatestProse: '',
+    liveOpeningText: '',
+    liveCompanionsLocations: [],
     liveResolved: Object.assign({}, DEFAULT_LIVE_POS),
     livePlayerCityId: DEFAULT_LIVE_POS.cityId,
     livePlayerPlaceId: DEFAULT_LIVE_POS.placeId,
@@ -1809,7 +1812,7 @@ function bootApp() {
 
   function writeChatAnchor(chatId, res) {
     if (!chatId || !res || !isFinite(res.lon) || !isFinite(res.lat)) return;
-    if (res.source !== 'curated_place' && res.source !== 'offline_district' && res.source !== 'offline_city' && res.source !== 'online_geocode') return;
+    if (res.source !== 'explicit_coords' && res.source !== 'curated_place' && res.source !== 'offline_district' && res.source !== 'offline_city' && res.source !== 'online_geocode' && res.source !== 'prose_anchored') return;
     try {
       localStorage.setItem(CHAT_ANCHOR_PREFIX + String(chatId), JSON.stringify({
         lon: res.lon, lat: res.lat, zoom: res.zoom, radiusKm: res.radiusKm,
@@ -1819,6 +1822,17 @@ function bootApp() {
         updatedAt: Date.now()
       }));
     } catch (_e) {}
+  }
+
+  // 内部坐标恒存 WGS-84；仅当卫星底图切换为高德（GCJ-02）时做显示坐标对齐，消除 500 米火星漂移
+  function toDisplayLngLat(lon, lat) {
+    var x = Number(lon), y = Number(lat);
+    if (!isFinite(x) || !isFinite(y)) return [121.4846, 31.2411];
+    if (state.satProvider === 'amap' && GROUND && typeof GROUND.wgs84ToGcj02 === 'function') {
+      var g = GROUND.wgs84ToGcj02(x, y);
+      return [g.lon, g.lat];
+    }
+    return [x, y];
   }
 
   function readGeoCache(query) {
@@ -1851,11 +1865,11 @@ function bootApp() {
   function inferGeocodeGranularity(rawType, rawClass) {
     var t = String(rawType || '').toLowerCase();
     var c = String(rawClass || '').toLowerCase();
-    if (/^(city|state|province|country|region)$/.test(t)) return 'city';
-    if (/^(suburb|city_district|borough|district|county|town|quarter|neighbourhood)$/.test(t)) return 'district';
-    if (/^(commercial|retail|industrial|university|college|airport|station|park|attraction|museum|hotel|building|mall|plaza)$/.test(t) || /^(amenity|tourism|shop|leisure|building|aeroway|railway)$/.test(c)) {
-      return 'landmark';
-    }
+    if (/^(pointaddress|subaddress|buildingname|house|building|apartments|commercial|retail|hotel|mall|plaza|hospital|university|college|school|station|airport|museum|attraction|monument)$/.test(t)) return 'building';
+    if (/^(poi|tourism|shop|amenity|leisure|aeroway|railway|office)$/.test(c) || t === 'poi') return 'landmark';
+    if (/^(streetaddress|streetint|streetname|road|residential|primary|secondary|tertiary|pedestrian|footway|street)$/.test(t) || c === 'highway') return 'street';
+    if (/^(city|state|province|country|region|postal|admin)$/.test(t)) return 'city';
+    if (/^(suburb|city_district|borough|district|county|town|quarter|neighbourhood|locality)$/.test(t)) return 'district';
     return 'district';
   }
 
@@ -1880,49 +1894,207 @@ function bootApp() {
       });
   }
 
-  async function fetchPublicGeocodeList(query, limit, signal) {
-    var q = String(query || '').trim();
-    if (q.length < 2) return [];
-    var maxN = limit || 6;
-    // 1) Nominatim 中文优先
-    try {
-      var nomUrl = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=zh-CN&limit=' + maxN + '&q=' + encodeURIComponent(q);
-      var rows = await fetchWithTimeout(nomUrl, 6500, signal);
-      if (Array.isArray(rows) && rows.length) {
-        return rows.map(function (r, idx) {
-          var lon = Number(r.lon), lat = Number(r.lat);
-          var addr = r.address || {};
-          var cityName = addr.city || addr.town || addr.municipality || addr.state || '';
-          var distName = addr.city_district || addr.district || addr.suburb || addr.county || addr.borough || '';
-          var primary = String(r.name || (r.display_name || '').split(',')[0] || q).trim();
-          var subParts = [addr.country, cityName, distName].filter(function (v, i, arr) { return v && v !== primary && arr.indexOf(v) === i; });
-          var gran = inferGeocodeGranularity(r.addresstype || r.type, r.class);
-          var zVal = GEO ? GEO.zoomForGranularity(gran) : (gran === 'landmark' ? 13.8 : gran === 'city' ? 11.8 : 12.8);
-          var rKm = GEO ? GEO.radiusForGranularity(gran) : 1.2;
-          return {
-            kind: 'online',
-            id: 'nom_' + (r.place_id || idx) + '_' + lon.toFixed(4),
-            name: primary,
-            sub: subParts.join(' · ') || String(r.display_name || '').slice(0, 44),
-            displayName: String(r.display_name || primary),
-            lon: lon,
-            lat: lat,
-            granularity: gran,
-            zoom: zVal,
-            radiusKm: rKm,
-            cityName: cityName,
-            districtName: distName,
-            source: 'online_geocode'
-          };
-        }).filter(function (x) { return isFinite(x.lon) && isFinite(x.lat); });
-      }
-    } catch (e1) {
-      if (signal && signal.aborted) throw e1;
+  async function fetchPublicJsonSafe(url, timeoutMs, externalSignal, preferHostProxy) {
+    if (externalSignal && externalSignal.aborted) throw new Error('aborted');
+    var canProxy = Boolean(window.__SHN_EARTH_EMBED__ && IMG_GEN && typeof IMG_GEN.hostFetchJson === 'function');
+    if (preferHostProxy && canProxy) {
+      try {
+        var proxied = await IMG_GEN.hostFetchJson(url, timeoutMs || 6000);
+        if (proxied !== null && proxied !== undefined) return proxied;
+      } catch (_ePx) {}
     }
-    // 2) Photon 备用源
     try {
-      var phUrl = 'https://photon.komoot.io/api/?limit=' + maxN + '&q=' + encodeURIComponent(q);
-      var data = await fetchWithTimeout(phUrl, 6500, signal);
+      return await fetchWithTimeout(url, timeoutMs || 6000, externalSignal);
+    } catch (errDirect) {
+      if (externalSignal && externalSignal.aborted) throw errDirect;
+      if (!preferHostProxy && canProxy) {
+        return await IMG_GEN.hostFetchJson(url, timeoutMs || 6000);
+      }
+      throw errDirect;
+    }
+  }
+
+  async function fetchAmapGeocodeCandidates(q, maxN, signal, geoCtx) {
+    var cfg = IMG_GEN && typeof IMG_GEN.getConfig === 'function' ? IMG_GEN.getConfig() : null;
+    var amapKey = String((cfg && cfg.photoSources && cfg.photoSources.amapKey) || '').trim();
+    if (!amapKey) return [];
+    var cityHint = String((geoCtx && geoCtx.cityName) || '').trim();
+    var out = [];
+    // 1) 高德 POI v5 文本搜索（国内大厦/小区/酒店/商圈精准度天花板）
+    try {
+      var poiUrl = 'https://restapi.amap.com/v5/place/text?key=' + encodeURIComponent(amapKey) +
+        '&keywords=' + encodeURIComponent(q) +
+        (cityHint ? ('&region=' + encodeURIComponent(cityHint)) : '') +
+        '&page_size=' + Math.min(6, maxN || 5);
+      var pJson = await fetchPublicJsonSafe(poiUrl, 5200, signal, false);
+      var pois = (pJson && pJson.status === '1' && Array.isArray(pJson.pois)) ? pJson.pois : [];
+      for (var i = 0; i < pois.length; i++) {
+        var po = pois[i];
+        var ll = String(po.location || '').split(',');
+        var gLon = Number(ll[0]), gLat = Number(ll[1]);
+        if (!isFinite(gLon) || !isFinite(gLat)) continue;
+        var wgs = (GROUND && typeof GROUND.gcj02ToWgs84 === 'function') ? GROUND.gcj02ToWgs84(gLon, gLat) : { lon: gLon, lat: gLat };
+        var subParts = [po.cityname, po.adname, po.address].filter(Boolean);
+        out.push({
+          kind: 'online',
+          id: 'amap_' + (po.id || i) + '_' + wgs.lon.toFixed(4),
+          name: String(po.name || q).trim(),
+          sub: subParts.join(' · ') || '高德精确地点',
+          displayName: [po.name].concat(subParts).filter(Boolean).join(', '),
+          lon: wgs.lon,
+          lat: wgs.lat,
+          granularity: 'building',
+          zoom: GEO ? GEO.zoomForGranularity('building') : 17.2,
+          radiusKm: GEO ? GEO.radiusForGranularity('building') : 0.06,
+          cityName: String(po.cityname || '').replace(/市$/, ''),
+          districtName: String(po.adname || ''),
+          provider: 'amap_poi',
+          providerScore: 98,
+          source: 'online_geocode'
+        });
+      }
+    } catch (_eAp1) {
+      if (signal && signal.aborted) throw _eAp1;
+    }
+    if (out.length) return out;
+    // 2) 高德地理编码 v3（门牌地址精确解析）
+    try {
+      var geoUrl = 'https://restapi.amap.com/v3/geocode/geo?key=' + encodeURIComponent(amapKey) +
+        '&address=' + encodeURIComponent(q) +
+        (cityHint ? ('&city=' + encodeURIComponent(cityHint)) : '');
+      var gJson = await fetchPublicJsonSafe(geoUrl, 5000, signal, false);
+      var rows = (gJson && gJson.status === '1' && Array.isArray(gJson.geocodes)) ? gJson.geocodes : [];
+      for (var j = 0; j < rows.length; j++) {
+        var r = rows[j];
+        var ll2 = String(r.location || '').split(',');
+        var gLon2 = Number(ll2[0]), gLat2 = Number(ll2[1]);
+        if (!isFinite(gLon2) || !isFinite(gLat2)) continue;
+        var wgs2 = (GROUND && typeof GROUND.gcj02ToWgs84 === 'function') ? GROUND.gcj02ToWgs84(gLon2, gLat2) : { lon: gLon2, lat: gLat2 };
+        var gran = /门牌号|兴趣点|住宅区|楼栋/.test(String(r.level || '')) ? 'building' : (/道路|街道/.test(String(r.level || '')) ? 'street' : 'district');
+        out.push({
+          kind: 'online',
+          id: 'amapg_' + j + '_' + wgs2.lon.toFixed(4),
+          name: String(r.formatted_address || q).trim(),
+          sub: [r.city, r.district].filter(Boolean).join(' · ') || '高德门牌编码',
+          displayName: String(r.formatted_address || q),
+          lon: wgs2.lon,
+          lat: wgs2.lat,
+          granularity: gran,
+          zoom: GEO ? GEO.zoomForGranularity(gran) : 17.0,
+          radiusKm: GEO ? GEO.radiusForGranularity(gran) : 0.08,
+          cityName: String(r.city || '').replace(/市$/, ''),
+          districtName: String(r.district || ''),
+          provider: 'amap_geo',
+          providerScore: 95,
+          source: 'online_geocode'
+        });
+      }
+    } catch (_eAp2) {
+      if (signal && signal.aborted) throw _eAp2;
+    }
+    return out;
+  }
+
+  async function fetchArcgisGeocodeCandidates(q, maxN, signal, geoCtx) {
+    try {
+      var biasPart = '';
+      if (geoCtx && isFinite(geoCtx.biasLon) && isFinite(geoCtx.biasLat)) {
+        var bLon = Number(geoCtx.biasLon), bLat = Number(geoCtx.biasLat);
+        var pad = geoCtx.biasRadiusDeg || 0.45;
+        biasPart = '&location=' + bLon.toFixed(5) + ',' + bLat.toFixed(5) +
+          '&searchExtent=' + (bLon - pad).toFixed(4) + ',' + (bLat - pad).toFixed(4) + ',' + (bLon + pad).toFixed(4) + ',' + (bLat + pad).toFixed(4);
+      }
+      var arcUrl = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=pjson&langCode=ZH&maxLocations=' +
+        Math.min(6, maxN || 5) +
+        '&outFields=Match_addr,Addr_type,City,Subregion,Region,PlaceName&SingleLine=' + encodeURIComponent(q) + biasPart;
+      // 注意：iframe.srcdoc 的 Origin 为 null，ArcGIS 仅对真实 Host Origin 返回 ACAO，故嵌入态优先走宿主白名单代理
+      var json = await fetchPublicJsonSafe(arcUrl, 5500, signal, true);
+      var cands = (json && Array.isArray(json.candidates)) ? json.candidates : [];
+      return cands.map(function (c, idx) {
+        var loc = c.location || {};
+        var attr = c.attributes || {};
+        var lon = Number(loc.x), lat = Number(loc.y);
+        var addrType = String(attr.Addr_type || '');
+        var gran = inferGeocodeGranularity(addrType, addrType === 'POI' ? 'poi' : '');
+        var primary = String(attr.PlaceName || c.address || q).trim();
+        var cityName = String(attr.City || attr.Region || '').replace(/市$/, '');
+        var distName = String(attr.Subregion || '');
+        var subParts = [cityName, distName, attr.Match_addr].filter(function (v, i, arr) { return v && v !== primary && arr.indexOf(v) === i; });
+        return {
+          kind: 'online',
+          id: 'arc_' + idx + '_' + lon.toFixed(4) + '_' + lat.toFixed(4),
+          name: primary,
+          sub: subParts.slice(0, 2).join(' · ') || 'ArcGIS 精确坐标',
+          displayName: String(attr.Match_addr || c.address || primary),
+          lon: lon,
+          lat: lat,
+          granularity: gran,
+          zoom: GEO ? GEO.zoomForGranularity(gran) : 16.8,
+          radiusKm: GEO ? GEO.radiusForGranularity(gran) : 0.08,
+          cityName: cityName,
+          districtName: distName,
+          provider: 'arcgis',
+          providerScore: Number(c.score) || 0,
+          source: 'online_geocode'
+        };
+      }).filter(function (x) { return isFinite(x.lon) && isFinite(x.lat); });
+    } catch (eArc) {
+      if (signal && signal.aborted) throw eArc;
+      return [];
+    }
+  }
+
+  async function fetchNominatimGeocodeCandidates(q, maxN, signal, geoCtx) {
+    try {
+      var vbPart = '';
+      if (geoCtx && isFinite(geoCtx.biasLon) && isFinite(geoCtx.biasLat)) {
+        var bLon = Number(geoCtx.biasLon), bLat = Number(geoCtx.biasLat);
+        var pad = geoCtx.biasRadiusDeg || 0.45;
+        vbPart = '&viewbox=' + (bLon - pad).toFixed(4) + ',' + (bLat + pad).toFixed(4) + ',' + (bLon + pad).toFixed(4) + ',' + (bLat - pad).toFixed(4);
+      }
+      var nomUrl = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=zh-CN&limit=' + (maxN || 6) + '&q=' + encodeURIComponent(q) + vbPart;
+      var rows = await fetchPublicJsonSafe(nomUrl, 6000, signal, false);
+      if (!Array.isArray(rows) || !rows.length) return [];
+      return rows.map(function (r, idx) {
+        var lon = Number(r.lon), lat = Number(r.lat);
+        var addr = r.address || {};
+        var cityName = String(addr.city || addr.town || addr.municipality || addr.state || '').replace(/市$/, '');
+        var distName = String(addr.city_district || addr.district || addr.suburb || addr.county || addr.borough || '');
+        var primary = String(r.name || (r.display_name || '').split(',')[0] || q).trim();
+        var subParts = [addr.country, cityName, distName].filter(function (v, i, arr) { return v && v !== primary && arr.indexOf(v) === i; });
+        var gran = inferGeocodeGranularity(r.addresstype || r.type, r.class);
+        return {
+          kind: 'online',
+          id: 'nom_' + (r.place_id || idx) + '_' + lon.toFixed(4),
+          name: primary,
+          sub: subParts.join(' · ') || String(r.display_name || '').slice(0, 44),
+          displayName: String(r.display_name || primary),
+          lon: lon,
+          lat: lat,
+          granularity: gran,
+          zoom: GEO ? GEO.zoomForGranularity(gran) : 16.7,
+          radiusKm: GEO ? GEO.radiusForGranularity(gran) : 0.12,
+          cityName: cityName,
+          districtName: distName,
+          provider: 'nominatim',
+          providerScore: 85,
+          source: 'online_geocode'
+        };
+      }).filter(function (x) { return isFinite(x.lon) && isFinite(x.lat); });
+    } catch (eNom) {
+      if (signal && signal.aborted) throw eNom;
+      return [];
+    }
+  }
+
+  async function fetchPhotonGeocodeCandidates(q, maxN, signal, geoCtx) {
+    try {
+      var biasPart = '';
+      if (geoCtx && isFinite(geoCtx.biasLon) && isFinite(geoCtx.biasLat)) {
+        biasPart = '&lon=' + Number(geoCtx.biasLon).toFixed(4) + '&lat=' + Number(geoCtx.biasLat).toFixed(4);
+      }
+      var phUrl = 'https://photon.komoot.io/api/?limit=' + (maxN || 5) + '&q=' + encodeURIComponent(q) + biasPart;
+      var data = await fetchPublicJsonSafe(phUrl, 6000, signal, false);
       var feats = (data && Array.isArray(data.features)) ? data.features : [];
       return feats.map(function (f, idx) {
         var c = (f.geometry && Array.isArray(f.geometry.coordinates)) ? f.geometry.coordinates : [];
@@ -1931,8 +2103,6 @@ function bootApp() {
         var primary = String(p.name || p.city || p.district || q).trim();
         var subParts = [p.country, p.state, p.city, p.district].filter(function (v, i, arr) { return v && v !== primary && arr.indexOf(v) === i; });
         var gran = inferGeocodeGranularity(p.type || p.osm_value, p.osm_key);
-        var zVal = GEO ? GEO.zoomForGranularity(gran) : (gran === 'landmark' ? 13.8 : gran === 'city' ? 11.8 : 12.8);
-        var rKm = GEO ? GEO.radiusForGranularity(gran) : 1.2;
         return {
           kind: 'online',
           id: 'ph_' + (p.osm_id || idx) + '_' + lon.toFixed(4),
@@ -1942,17 +2112,46 @@ function bootApp() {
           lon: lon,
           lat: lat,
           granularity: gran,
-          zoom: zVal,
-          radiusKm: rKm,
-          cityName: p.city || p.state || '',
-          districtName: p.district || '',
+          zoom: GEO ? GEO.zoomForGranularity(gran) : 16.5,
+          radiusKm: GEO ? GEO.radiusForGranularity(gran) : 0.16,
+          cityName: String(p.city || p.state || '').replace(/市$/, ''),
+          districtName: String(p.district || ''),
+          provider: 'photon',
+          providerScore: 70,
           source: 'online_geocode'
         };
       }).filter(function (x) { return isFinite(x.lon) && isFinite(x.lat); });
-    } catch (e2) {
-      if (signal && signal.aborted) throw e2;
+    } catch (ePh) {
+      if (signal && signal.aborted) throw ePh;
       return [];
     }
+  }
+
+  async function fetchPublicGeocodeList(query, limit, signal, geoCtx) {
+    var q = String(query || '').trim();
+    if (q.length < 2) return [];
+    var maxN = limit || 6;
+    // 并发融合：高德 Key（若已配） + ArcGIS 屋顶级门牌/POI + OSM Nominatim 空间偏置
+    var tasks = [
+      fetchAmapGeocodeCandidates(q, maxN, signal, geoCtx),
+      fetchArcgisGeocodeCandidates(q, maxN, signal, geoCtx),
+      fetchNominatimGeocodeCandidates(q, maxN, signal, geoCtx)
+    ];
+    var parts = await Promise.all(tasks);
+    var merged = [].concat(parts[0] || [], parts[1] || [], parts[2] || []);
+    if (!merged.length) {
+      merged = await fetchPhotonGeocodeCandidates(q, maxN, signal, geoCtx);
+    }
+    if (geoCtx && geoCtx.keepDuplicates) return merged;
+    var deduped = [];
+    for (var i = 0; i < merged.length && deduped.length < maxN; i++) {
+      var cur = merged[i];
+      var dup = deduped.some(function (ex) {
+        return ex.name === cur.name && haversineKm(ex.lon, ex.lat, cur.lon, cur.lat) < 0.18;
+      });
+      if (!dup) deduped.push(cur);
+    }
+    return deduped;
   }
 
   function matchCityAndPlace(rawText) {
@@ -2000,48 +2199,85 @@ function bootApp() {
     opts = opts || {};
     if (typeof map === 'undefined' || !map) return;
     var res = state.liveResolved || DEFAULT_LIVE_POS;
-    var z = Math.max(11.6, Math.min(17.2, Number(res.zoom) || 16.5));
+    var z = Math.max(11.6, Math.min(17.5, Number(res.zoom) || 16.5));
+    var centerPt = toDisplayLngLat(res.lon, res.lat);
     state.userDraggedSinceLiveFocus = false;
     state.lastFocusedLiveKey = state.liveLocKey || (res.displayLabel + '@' + res.lon.toFixed(4) + ',' + res.lat.toFixed(4));
     if (opts.instant) {
-      map.jumpTo({ center: [res.lon, res.lat], zoom: z, pitch: 0, bearing: 0 });
+      map.jumpTo({ center: centerPt, zoom: z, pitch: 0, bearing: 0 });
     } else {
-      map.flyTo({ center: [res.lon, res.lat], zoom: z, pitch: 0, bearing: 0, duration: 900, essential: true });
+      map.flyTo({ center: centerPt, zoom: z, pitch: 0, bearing: 0, duration: 900, essential: true });
     }
   }
 
   var liveGeocodeSeq = 0;
-  async function refineLiveLocationWithGeocode(baseRes, locKey, shouldRecenter) {
-    if (!baseRes || !baseRes.needsGeocode || !baseRes.geocodeQuery) return;
-    var query = String(baseRes.geocodeQuery).trim();
-    if (query.length < 2) return;
+  async function refineLiveLocationWithGeocode(baseRes, locKey, shouldRecenter, forceRefresh) {
+    var queries = (baseRes && Array.isArray(baseRes.geocodeQueries) && baseRes.geocodeQueries.length)
+      ? baseRes.geocodeQueries.slice(0, 3)
+      : ((baseRes && baseRes.geocodeQuery) ? [String(baseRes.geocodeQuery).trim()] : []);
+    if (!baseRes || (!baseRes.needsGeocode && !forceRefresh) || !queries.length) return;
+    var primaryKey = queries[0] + '|' + (baseRes.cityName || '');
     var seq = ++liveGeocodeSeq;
-    var hit = readGeoCache(query);
+    var hit = forceRefresh ? null : readGeoCache(primaryKey);
+
     if (!hit) {
-      var list = await fetchPublicGeocodeList(query, 3);
-      for (var i = 0; i < list.length; i++) {
-        var cand = list[i];
-        var ok = !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(cand.lon, cand.lat, baseRes);
-        if (ok) { hit = cand; break; }
+      var hasAnchor = isFinite(baseRes.lon) && isFinite(baseRes.lat) && baseRes.source !== 'provisional_default';
+      var geoCtx = {
+        biasLon: hasAnchor ? baseRes.lon : undefined,
+        biasLat: hasAnchor ? baseRes.lat : undefined,
+        biasRadiusDeg: (baseRes.source === 'offline_district' || baseRes.source === 'curated_place') ? 0.28 : 0.55,
+        cityName: baseRes.cityName || '',
+        keepDuplicates: true
+      };
+      var allCands = [];
+      for (var qi = 0; qi < queries.length; qi++) {
+        if (seq !== liveGeocodeSeq || locKey !== state.liveLocKey) return;
+        var batch = await fetchPublicGeocodeList(queries[qi], 5, null, geoCtx);
+        if (batch && batch.length) allCands = allCands.concat(batch);
+        var earlyBest = (GEO && typeof GEO.pickBestGeocodeCandidate === 'function')
+          ? GEO.pickBestGeocodeCandidate(allCands, baseRes)
+          : (allCands[0] || null);
+        // 若首级全地址已拿到高置信建筑/门牌级坐标，立刻提前结束，无需再跑降级查询
+        if (earlyBest && (earlyBest.precisionTier === 'building' || earlyBest.precisionTier === 'street') && (earlyBest._score || 0) >= 68) {
+          hit = earlyBest;
+          break;
+        }
       }
-      if (hit) writeGeoCache(query, hit);
+      if (!hit && allCands.length) {
+        hit = (GEO && typeof GEO.pickBestGeocodeCandidate === 'function')
+          ? GEO.pickBestGeocodeCandidate(allCands, baseRes)
+          : allCands.find(function (c) { return !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(c.lon, c.lat, baseRes); });
+      }
+      if (hit) writeGeoCache(primaryKey, hit);
     }
+
     if (!hit || seq !== liveGeocodeSeq || locKey !== state.liveLocKey) return;
     var okFinal = !GEO || typeof GEO.isGeocodeSanityOk !== 'function' || GEO.isGeocodeSanityOk(hit.lon, hit.lat, baseRes);
     if (!okFinal) return;
 
-    var refinedZoom = Math.max(baseRes.zoom || 16.5, hit.zoom || 16.5);
-    var nextCity = hit.cityName || baseRes.cityName || '';
+    var refinedGran = hit.granularity || baseRes.granularity || 'landmark';
+    var refinedZoom = Math.max(baseRes.zoom || 16.5, hit.zoom || (GEO ? GEO.zoomForGranularity(refinedGran) : 17.0));
+    var nextCity = (hit.cityName || baseRes.cityName || '').replace(/市$/, '');
     var nextDist = hit.districtName || baseRes.districtName || '';
-    var cleanTitle = [nextCity.replace(/市$/, ''), (hit.name || nextDist).replace(/区$/, '')]
-      .filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx; })
+    var titleCore = String(hit.name || nextDist || '').trim();
+    var cleanTitle = [nextCity, titleCore]
+      .filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx && (idx === 0 || titleCore.indexOf(v) === -1 || idx === 1); })
       .join('·') || (baseRes.displayLabel || '').replace(/（暂定上海）/g, '');
+    if (baseRes.indoorScene && cleanTitle.indexOf(baseRes.indoorScene) === -1) {
+      cleanTitle = cleanTitle + ' · ' + baseRes.indoorScene;
+    }
+    var provLabel = hit.provider === 'amap_poi' || hit.provider === 'amap_geo'
+      ? '高德屋顶级精定位'
+      : (hit.provider === 'arcgis' ? 'ArcGIS 门牌精定位' : (hit.provider === 'nominatim' ? 'OSM 精准坐标' : '联网精准坐标'));
     var refined = Object.assign({}, baseRes, {
       lon: hit.lon,
       lat: hit.lat,
-      zoom: Math.min(16.7, refinedZoom),
-      radiusKm: hit.radiusKm || 0.16,
-      granularity: hit.granularity || baseRes.granularity,
+      zoom: Math.min(17.3, refinedZoom),
+      radiusKm: hit.radiusKm || (GEO ? GEO.radiusForGranularity(refinedGran) : 0.08),
+      granularity: refinedGran,
+      precisionTier: hit.precisionTier || refinedGran,
+      provider: hit.provider || '',
+      fusionDetail: baseRes.fusionDetail ? (baseRes.fusionDetail + ' -> ' + provLabel) : provLabel,
       source: 'online_geocode',
       cityName: nextCity,
       districtName: nextDist,
@@ -2072,6 +2308,9 @@ function bootApp() {
     var user = (stat && stat.user && typeof stat.user === 'object') ? stat.user : {};
     var locText = String(msg.locText || user.位置 || user.location || '').trim();
     var recentLocations = Array.isArray(msg.recentLocations) ? msg.recentLocations : state.liveRecentLocations;
+    var latestProse = typeof msg.latestProse === 'string' ? msg.latestProse : state.liveLatestProse;
+    var openingText = typeof msg.openingText === 'string' ? msg.openingText : state.liveOpeningText;
+    var companionsLocations = Array.isArray(msg.companionsLocations) ? msg.companionsLocations : state.liveCompanionsLocations;
     var chatId = msg.chatId != null ? String(msg.chatId) : state.liveChatId;
     var reason = String(msg.reason || 'open');
     var openSeq = typeof msg.openSeq === 'number' ? msg.openSeq : state.lastOpenSeq;
@@ -2079,6 +2318,9 @@ function bootApp() {
     var prevLocKey = state.liveLocKey;
     state.liveLocText = locText;
     state.liveRecentLocations = recentLocations;
+    state.liveLatestProse = latestProse;
+    state.liveOpeningText = openingText;
+    state.liveCompanionsLocations = companionsLocations;
     state.liveChatId = chatId;
 
     var ownAssets = (user.名下资产 && typeof user.名下资产 === 'object') ? user.名下资产 : {};
@@ -2089,6 +2331,9 @@ function bootApp() {
           cities: CITIES,
           ownAssets: ownAssets,
           recentLocations: recentLocations,
+          latestProse: latestProse,
+          openingText: openingText,
+          companionsLocations: companionsLocations,
           chatAnchor: chatAnchor
         })
       : Object.assign({}, DEFAULT_LIVE_POS, { rawText: locText });
@@ -2100,7 +2345,7 @@ function bootApp() {
     PLAYER_POS.lat = resolved.lat;
     writeChatAnchor(chatId, resolved);
 
-    var nextLocKey = [chatId, locText, resolved.displayLabel, resolved.lon.toFixed(4), resolved.lat.toFixed(4)].join('|');
+    var nextLocKey = [chatId, locText, resolved.displayLabel, resolved.lon.toFixed(4), resolved.lat.toFixed(4), resolved.geocodeQuery || ''].join('|');
     state.liveLocKey = nextLocKey;
 
     // 1) 只读聚合名下资产
@@ -2400,8 +2645,9 @@ function bootApp() {
       map.getSource('shn-live-user-ring').setData(buildEmptyFc());
       return;
     }
+    var ringPt = toDisplayLngLat(res.lon, res.lat);
     var poly = (GEO && typeof GEO.buildCirclePolygon === 'function')
-      ? GEO.buildCirclePolygon(res.lon, res.lat, res.radiusKm || 1.2, 48)
+      ? GEO.buildCirclePolygon(ringPt[0], ringPt[1], res.radiusKm || 0.18, 48)
       : buildEmptyFc();
     try { map.getSource('shn-live-user-ring').setData(poly); } catch (_eUpd) {}
   }
@@ -2473,6 +2719,7 @@ function bootApp() {
     }
     var z = map ? map.getZoom() : 12.8;
     var shortLabel = res.displayLabel || state.liveLocText || '当前位置';
+    var pinPt = toDisplayLngLat(res.lon, res.lat);
     if (!liveUserMarker) {
       var el = document.createElement('div');
       el.id = 'shn-live-user-marker';
@@ -2484,9 +2731,9 @@ function bootApp() {
         ev.stopPropagation();
         openLiveUserCard(false);
       });
-      liveUserMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([res.lon, res.lat]).addTo(map);
+      liveUserMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(pinPt).addTo(map);
     } else {
-      liveUserMarker.setLngLat([res.lon, res.lat]);
+      liveUserMarker.setLngLat(pinPt);
     }
     var rootEl = liveUserMarker.getElement();
     if (rootEl) {
@@ -2499,16 +2746,29 @@ function bootApp() {
 
   function sourceLabelZh(src) {
     var m = {
+      explicit_coords: '精确经纬度直达',
       curated_place: '精选地标直连',
-      offline_district: '离线区级索引',
+      offline_district: '离线精准索引',
       offline_city: '离线城市中心',
-      online_geocode: '联网精确坐标',
+      online_geocode: '多源屋顶级精定位',
+      prose_anchored: 'MVU+正文融合定位',
+      companion_sync: '同场角色联动',
+      opening_city: '开局城市锚定',
       asset_link: '名下资产反查',
       history_backtrack: '历史楼层锚点',
       chat_anchor: '本聊天坐标继承',
       provisional_default: '暂定默认位置'
     };
     return m[src] || '实时位置';
+  }
+
+  function precisionTierLabelZh(res) {
+    var g = String((res && (res.precisionTier || res.granularity)) || '');
+    if (g === 'building' || g === 'point_address') return '建筑/门牌精定位';
+    if (g === 'street') return '街道级精定位';
+    if (g === 'landmark' || g === 'place' || g === 'biz') return '地标/商圈精定位';
+    if (g === 'city') return '城市级定位';
+    return '区级实时定位';
   }
 
   function openLiveUserCard(keepExpanded) {
@@ -2519,20 +2779,22 @@ function bootApp() {
       var d = haversineKm(res.lon, res.lat, p.lon, p.lat);
       if (d < bestKm) { bestKm = d; nearCurated = p; }
     });
+    var detailNote = res.fusionDetail ? ('依据：' + res.fusionDetail + '。') : '';
     var synth = {
       id: '__live_user__',
       isLiveUser: true,
       name: res.displayLabel || '当前所在位置',
-      zone: (state.liveLocText ? ('对话原文：' + state.liveLocText) : '当前对话尚未提供精确位置') + ' · ' + res.lat.toFixed(4) + ', ' + res.lon.toFixed(4),
+      zone: (state.liveLocText ? ('对话原文：' + state.liveLocText) : '当前对话尚未提供精确位置') + ' · ' + res.lat.toFixed(5) + ', ' + res.lon.toFixed(5),
       country: res.cityId && CITIES[res.cityId] ? CITIES[res.cityId].country : 'CN',
       cityId: res.cityId || (nearCurated && bestKm <= 45 ? nearCurated.cityId : null),
       lon: res.lon,
       lat: res.lat,
       liveSource: res.source,
       liveGranularity: res.granularity,
+      livePrecisionLabel: precisionTierLabelZh(res),
       nearCurated: (nearCurated && bestKm <= 0.35 && Boolean(get25dTarget(nearCurated))) ? nearCurated : null,
       nearCuratedKm: bestKm,
-      summary: '实时同步自当前 SillyTavern 对话最新楼层（' + sourceLabelZh(res.source) + '）。可在顶部搜索栏输入全球任意地点规划线路，或点击附近地标进入 2.5D 实景。',
+      summary: '实时同步自当前 SillyTavern 对话最新楼层（' + sourceLabelZh(res.source) + '）。' + detailNote + '可在顶部搜索栏输入全球任意地点规划线路，或点击「重新精定位」强制多源重算坐标。',
       actions: nearCurated && bestKm <= 30 ? [{
         label: '前往附近精选地标「' + nearCurated.name + '」',
         text: '我离开' + (res.displayLabel || '当前位置') + '，动身前往' + nearCurated.name + '看看。'
@@ -3021,7 +3283,7 @@ function bootApp() {
       : (has25d ? '区域标志 · 2.5D 实景全景' : (p.isSearchResult ? '全球检索地点 · 坐标定位' : (cityObj && cityObj.isMetropolis ? '著名都市 · 地点预览' : '地标 · 地点预览')));
 
     var pillsHtml = isLive
-      ? '<span class="p-pill is-gold">区级实时定位</span>' +
+      ? '<span class="p-pill is-gold">' + escHtml(p.livePrecisionLabel || '实时精定位') + '</span>' +
         (state.liveActiveCompanions.length ? '<span class="p-pill">同场 ' + state.liveActiveCompanions.length + ' 人</span>' : '') +
         (ck ? '<span class="p-pill">当地 ' + escHtml(ck) + '</span>' : '')
       : '<span class="p-pill is-gold">' + escHtml(formatEta(km)) + '</span>' +
@@ -3042,9 +3304,27 @@ function bootApp() {
     if (isLive) {
       previewActions.innerHTML =
         '<button type="button" class="p-btn" id="pa-focus">' + icoSvg('crosshair', 'is-sm') + '<span>居中定位</span></button>' +
+        '<button type="button" class="p-btn" id="pa-regeo" title="清除旧缓存并重新多源联网校准屋顶坐标"><span>重新精定位</span></button>' +
         (p.nearCurated ? '<button type="button" class="p-btn is-primary" id="pa-near-25d" title="' + escHtml(p.nearCurated.name) + '"><span>附近 2.5D 实景</span>' + icoSvg('arrowRight', 'is-sm') + '</button>' : '<button type="button" class="p-btn is-primary" id="pa-search-go">' + icoSvg('route', 'is-sm') + '<span>规划路线</span></button>') +
         '<button type="button" class="p-btn" id="pa-detail">' + icoSvg(state.expandedDetail ? 'chevUp' : 'chevDown', 'is-sm') + '<span>' + (state.expandedDetail ? '收起' : '详情') + '</span></button>';
       document.getElementById('pa-focus').addEventListener('click', function () { focusOnLiveUser({ instant: false, force: true }); });
+      var regeoBtn = document.getElementById('pa-regeo');
+      if (regeoBtn) {
+        regeoBtn.addEventListener('click', function () {
+          var curRes = state.liveResolved || DEFAULT_LIVE_POS;
+          var qText = state.liveLocText || curRes.rawText || curRes.displayLabel || '';
+          if (GEO && typeof GEO.buildGeocodeQueryLadder === 'function' && qText) {
+            var ld = GEO.buildGeocodeQueryLadder(qText, { cityName: curRes.cityName, districtName: curRes.districtName });
+            var forcedRes = Object.assign({}, curRes, { needsGeocode: true, geocodeQuery: ld.queries[0] || qText, geocodeQueries: ld.queries.length ? ld.queries : [qText], targetTokens: ld.targetTokens || [] });
+            regeoBtn.disabled = true;
+            regeoBtn.textContent = '校准中...';
+            refineLiveLocationWithGeocode(forcedRes, state.liveLocKey, true, true).finally(function () {
+              regeoBtn.disabled = false;
+              regeoBtn.textContent = '重新精定位';
+            });
+          }
+        });
+      }
       var nearBtn = document.getElementById('pa-near-25d');
       if (nearBtn && p.nearCurated) nearBtn.addEventListener('click', function () { enterPanoramaFor(p.nearCurated); });
       var sgBtn = document.getElementById('pa-search-go');
