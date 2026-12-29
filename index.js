@@ -1,12 +1,12 @@
-// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.11 独立全屏云端脚本（MVU反向写入联网搜索框优先定标 + 未命中回退离线 + 正文六层融合 + 建筑级精确 2.5D 覆盖）
-// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.11）
+// Earth-map/index.js — 万界神豪 · 都市地图 v1.0.12 独立全屏云端脚本（父级设施剥离 + 智能最简搜索框 + 内置校准地标护航 + 高德/百度/ArcGIS/OSM多源精定位）
+// 仓库：https://github.com/yizichen123/Earth-map （Tag: v1.0.12）
 // 双镜像云链：
-//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.11/index.js
-//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.11/index.js
+//   https://gcore.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.12/index.js
+//   https://testingcf.jsdelivr.net/gh/yizichen123/Earth-map@v1.0.12/index.js
 (function () {
   'use strict';
 
-  var VERSION = 'v1.0.11';
+  var VERSION = 'v1.0.12';
   var MODULE_NAME = '都市地图';
   var OVERLAY_ID = 'shn-earth-map-fullscreen-overlay';
   var TOAST_ID = 'shn-earth-map-host-toast';
@@ -1245,7 +1245,8 @@
     'geocode.arcgis.com',
     'nominatim.openstreetmap.org',
     'photon.komoot.io',
-    'restapi.amap.com'
+    'restapi.amap.com',
+    'api.map.baidu.com'
   ];
 
   async function runFetchPublicJsonHost(payload) {

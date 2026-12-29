@@ -65,6 +65,48 @@
     return { lon: wLon, lat: wLat };
   }
 
+  var X_PI = PI * 3000.0 / 180.0;
+
+  // GCJ-02 -> BD-09（百度坐标）
+  function gcj02ToBd09(lon, lat) {
+    lon = Number(lon);
+    lat = Number(lat);
+    if (!isFinite(lon) || !isFinite(lat)) return { lon: 0, lat: 0 };
+    if (outOfChina(lon, lat)) return { lon: lon, lat: lat };
+    var z = Math.sqrt(lon * lon + lat * lat) + 0.00002 * Math.sin(lat * X_PI);
+    var theta = Math.atan2(lat, lon) + 0.000003 * Math.cos(lon * X_PI);
+    return {
+      lon: z * Math.cos(theta) + 0.0065,
+      lat: z * Math.sin(theta) + 0.006
+    };
+  }
+
+  // BD-09（百度坐标）-> GCJ-02
+  function bd09ToGcj02(lon, lat) {
+    lon = Number(lon);
+    lat = Number(lat);
+    if (!isFinite(lon) || !isFinite(lat)) return { lon: 0, lat: 0 };
+    if (outOfChina(lon, lat)) return { lon: lon, lat: lat };
+    var x = lon - 0.0065;
+    var y = lat - 0.006;
+    var z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * X_PI);
+    var theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * X_PI);
+    return {
+      lon: z * Math.cos(theta),
+      lat: z * Math.sin(theta)
+    };
+  }
+
+  // BD-09（百度坐标）-> WGS-84（OSM/Esri），海外原样返回
+  function bd09ToWgs84(lon, lat) {
+    lon = Number(lon);
+    lat = Number(lat);
+    if (!isFinite(lon) || !isFinite(lat)) return { lon: 0, lat: 0 };
+    if (outOfChina(lon, lat)) return { lon: lon, lat: lat };
+    var g = bd09ToGcj02(lon, lat);
+    return gcj02ToWgs84(g.lon, g.lat);
+  }
+
   function lonLatToTileXY(lon, lat, zoom) {
     var z = Math.max(1, Math.min(19, Math.round(Number(zoom) || 17)));
     var n = Math.pow(2, z);
@@ -493,10 +535,13 @@
   }
 
   var api = {
-    VERSION: '1.0.11',
+    VERSION: '1.0.12',
     outOfChina: outOfChina,
     wgs84ToGcj02: wgs84ToGcj02,
     gcj02ToWgs84: gcj02ToWgs84,
+    gcj02ToBd09: gcj02ToBd09,
+    bd09ToGcj02: bd09ToGcj02,
+    bd09ToWgs84: bd09ToWgs84,
     lonLatToTileXY: lonLatToTileXY,
     buildSatelliteTileUrls: buildSatelliteTileUrls,
     compressBlobOrFileToDataUrl: compressBlobOrFileToDataUrl,
